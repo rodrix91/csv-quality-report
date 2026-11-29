@@ -1728,13 +1728,13 @@ def evaluate(
     fail as ``required_column``.
 
     ``check_digits`` maps column names to a check-digit scheme (``"cuit"``,
-    ``"rut"``, ``"cpf"``, ``"cnpj"`` or ``"gtin"``, see ``checkdigits``) that
-    every non-missing value must satisfy, such as a tax id or a barcode. As
-    with ``patterns``, the report must have been built with the same schemes
-    (``Report.check_digits``); one it lacks raises ``ValueError``, and so
-    does an unknown scheme. The check's ``value`` is the exact number of
-    cells that are not valid identifiers and ``invalid`` names the most
-    frequent of their values. Unknown names fail as ``required_column``.
+    ``"rut"``, ``"cpf"``, ``"cnpj"``, ``"gtin"``, ``"nit"`` or ``"ruc"``, see
+    ``checkdigits``) that every non-missing value must satisfy, such as a tax
+    id or a barcode. As with ``patterns``, the report must have been built
+    with the same schemes (``Report.check_digits``); one it lacks raises
+    ``ValueError``, and so does an unknown scheme. The check's ``value`` is
+    the exact number of cells that are not valid identifiers and ``invalid``
+    names the most frequent of their values. Unknown names fail as ``required_column``.
 
     ``required_values`` maps column names to values that at least one
     non-missing cell must hold, such as every branch or warehouse of a

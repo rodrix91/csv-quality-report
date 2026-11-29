@@ -18,6 +18,14 @@ whitespace), and says whether it is a valid identifier of that kind:
   48; the last 2 are digits.
 - ``gtin``: GS1 barcodes (EAN-8, UPC-A, EAN-13 and GTIN-14), 8, 12, 13 or
   14 digits, modulo 10 with the weights 3 and 1 from the right.
+- ``nit``: Colombian NIT, a body of 1 to 15 digits followed by its check
+  digit, modulo 11 with DIAN's weights 3, 7, 13, 17, 19, 23, 29, 37, 41, 43,
+  47, 53, 59, 67, 71 from the right of the body; a remainder of 0 or 1 is the
+  check digit itself, any other ``r`` gives ``11 - r``.
+- ``ruc``: Peruvian RUC, 11 digits whose first two are a SUNAT taxpayer
+  prefix (``10``, ``15``, ``16``, ``17`` or ``20``), modulo 11 with the
+  weights 5, 4, 3, 2, 7, 6, 5, 4, 3, 2; the check digit is ``11 - sum % 11``,
+  written ``0`` for 10 and ``1`` for 11.
 
 The separators ``.``, ``-``, ``/`` and spaces are ignored wherever they
 appear, so ``30-71000001-4``, ``30710000014`` and ``12.345.678-5`` are read
@@ -29,6 +37,7 @@ pass the arithmetic but are not issued, so they are invalid.
 from __future__ import annotations
 
 from collections.abc import Callable
+from operator import mul
 
 _SEPARATORS = str.maketrans("", "", ".-/ ")
 _DIGITS = frozenset("0123456789")
@@ -121,6 +130,34 @@ def valid_gtin(value: str) -> bool:
     return -total % 10 == int(text[-1])
 
 
+# DIAN's weights, applied from the digit before the check digit leftwards.
+_NIT_WEIGHTS = (3, 7, 13, 17, 19, 23, 29, 37, 41, 43, 47, 53, 59, 67, 71)
+_RUC_WEIGHTS = (5, 4, 3, 2, 7, 6, 5, 4, 3, 2)
+# SUNAT's taxpayer prefixes: 10 people, 15 and 17 people without a DNI or
+# foreigners, 16 the historical one, 20 companies.
+_RUC_PREFIXES = frozenset({"10", "15", "16", "17", "20"})
+
+
+def valid_nit(value: str) -> bool:
+    """Whether ``value`` is a Colombian NIT whose last digit is its check digit."""
+    text = _compact(value)
+    # A body of 1 to 15 digits (DIAN's weights cover 15), then the check digit.
+    if not 2 <= len(text) <= len(_NIT_WEIGHTS) + 1 or not _all_digits(text):
+        return False
+    remainder: int = sum(map(mul, map(int, text[-2::-1]), _NIT_WEIGHTS)) % 11
+    return (remainder if remainder < 2 else 11 - remainder) == int(text[-1])
+
+
+def valid_ruc(value: str) -> bool:
+    """Whether ``value`` is a Peruvian RUC with a SUNAT prefix and a matching check digit."""
+    text = _compact(value)
+    if len(text) != 11 or not _all_digits(text) or text[:2] not in _RUC_PREFIXES:
+        return False
+    total: int = sum(map(mul, map(int, text[:10]), _RUC_WEIGHTS))
+    # 11 - r is 1 to 11; 10 is written 0 and 11 is written 1.
+    return (11 - total % 11) % 10 == int(text[10])
+
+
 # Scheme name -> (validator, name used in messages).
 SCHEMES: dict[str, tuple[Callable[[str], bool], str]] = {
     "cuit": (valid_cuit, "CUIT"),
@@ -128,6 +165,8 @@ SCHEMES: dict[str, tuple[Callable[[str], bool], str]] = {
     "cpf": (valid_cpf, "CPF"),
     "cnpj": (valid_cnpj, "CNPJ"),
     "gtin": (valid_gtin, "GTIN"),
+    "nit": (valid_nit, "NIT"),
+    "ruc": (valid_ruc, "RUC"),
 }
 
 
