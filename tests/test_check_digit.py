@@ -253,9 +253,27 @@ def test_separators_are_ignored_anywhere() -> None:
 
 
 def test_check_scheme_and_labels() -> None:
-    assert [check_scheme(s) for s in SCHEMES] == ["cuit", "rut", "cpf", "cnpj", "gtin"]
-    assert [scheme_label(s) for s in SCHEMES] == ["CUIT", "RUT", "CPF", "CNPJ", "GTIN"]
-    message = r"unknown check-digit scheme 'CUIT' \(use one of: cuit, rut, cpf, cnpj, gtin\)"
+    assert [check_scheme(s) for s in SCHEMES] == [
+        "cuit",
+        "rut",
+        "cpf",
+        "cnpj",
+        "gtin",
+        "nit",
+        "ruc",
+    ]
+    assert [scheme_label(s) for s in SCHEMES] == [
+        "CUIT",
+        "RUT",
+        "CPF",
+        "CNPJ",
+        "GTIN",
+        "NIT",
+        "RUC",
+    ]
+    message = (
+        r"unknown check-digit scheme 'CUIT' \(use one of: cuit, rut, cpf, cnpj, gtin, nit, ruc\)"
+    )
     with pytest.raises(ValueError, match=message):
         check_scheme("CUIT")
     for bad in ("", "ean", None, ["cuit"]):
@@ -366,7 +384,7 @@ def test_evaluate_needs_the_same_scheme_in_the_report(write_csv: WriteCsv) -> No
     with pytest.raises(ValueError, match="'EAN' has a check_digit check but the report"):
         evaluate(report, check_digits={"EAN": "gtin"})
     with pytest.raises(ValueError, match="unknown check-digit scheme"):
-        evaluate(report, check_digits={"CUIT": "nit"})
+        evaluate(report, check_digits={"CUIT": "ean13"})
 
 
 def test_unknown_and_unprofiled_columns(write_csv: WriteCsv) -> None:
@@ -452,11 +470,11 @@ def test_without_the_option_reports_are_unchanged(
     [
         (["--check-digit", "CUIT"], "invalid --check-digit value: 'CUIT' (use NAME=SCHEME"),
         (["--check-digit", "=cuit"], "invalid --check-digit value: '=cuit' (use NAME=SCHEME"),
-        (["--check-digit", "CUIT="], "schemes: cuit, rut, cpf, cnpj, gtin)"),
+        (["--check-digit", "CUIT="], "schemes: cuit, rut, cpf, cnpj, gtin, nit, ruc)"),
         (
             ["--check-digit", "CUIT=CUIT"],
             "invalid --check-digit value for 'CUIT': unknown check-digit scheme 'CUIT' "
-            "(use one of: cuit, rut, cpf, cnpj, gtin)",
+            "(use one of: cuit, rut, cpf, cnpj, gtin, nit, ruc)",
         ),
         (["--columns", "EAN", "--check-digit", "CUIT=cuit"], "--check-digit checks column 'CUIT'"),
     ],

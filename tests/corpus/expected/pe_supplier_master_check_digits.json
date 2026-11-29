@@ -1,0 +1,221 @@
+{
+  "source": "tests/corpus/pe_supplier_master.csv",
+  "rows": 9,
+  "truncated": false,
+  "delimiter": ";",
+  "delimiter_detected": true,
+  "sep_line": false,
+  "na_tokens": [
+    "s/d"
+  ],
+  "top_n": 3,
+  "compressed": false,
+  "encoding": "utf-8",
+  "thousands": null,
+  "date_order": null,
+  "bool_words": [],
+  "number_affixes": [],
+  "accounting_negatives": false,
+  "selected_columns": null,
+  "header_columns": 6,
+  "duplicate_rows": 0,
+  "untrimmed_columns": [],
+  "columns": [
+    {
+      "name": "Código",
+      "type": "string",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 9,
+      "min": null,
+      "max": null,
+      "mean": null,
+      "min_length": 5,
+      "max_length": 5,
+      "top_values": [
+        {
+          "value": "P-001",
+          "count": 1
+        },
+        {
+          "value": "P-002",
+          "count": 1
+        },
+        {
+          "value": "P-003",
+          "count": 1
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    },
+    {
+      "name": "Proveedor",
+      "type": "string",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 9,
+      "min": null,
+      "max": null,
+      "mean": null,
+      "min_length": 17,
+      "max_length": 27,
+      "top_values": [
+        {
+          "value": "Distribuidora Rímac S.A.C.",
+          "count": 1
+        },
+        {
+          "value": "Ferretería Quispe",
+          "count": 1
+        },
+        {
+          "value": "Agroexport Ica S.A.",
+          "count": 1
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    },
+    {
+      "name": "País",
+      "type": "string",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 2,
+      "min": null,
+      "max": null,
+      "mean": null,
+      "min_length": 2,
+      "max_length": 2,
+      "top_values": [
+        {
+          "value": "PE",
+          "count": 6
+        },
+        {
+          "value": "CO",
+          "count": 3
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    },
+    {
+      "name": "RUC",
+      "type": "int",
+      "type_hint": null,
+      "missing": 4,
+      "missing_pct": 44.4,
+      "distinct": 5,
+      "min": 10415628396,
+      "max": 30558712644,
+      "mean": 20523700000.0,
+      "min_length": 11,
+      "max_length": 11,
+      "top_values": [
+        {
+          "value": "20604187231",
+          "count": 1
+        },
+        {
+          "value": "10415628396",
+          "count": 1
+        },
+        {
+          "value": "20557812644",
+          "count": 1
+        }
+      ],
+      "untrimmed": 1,
+      "affixes": {}
+    },
+    {
+      "name": "NIT",
+      "type": "string",
+      "type_hint": null,
+      "missing": 6,
+      "missing_pct": 66.7,
+      "distinct": 3,
+      "min": null,
+      "max": null,
+      "mean": null,
+      "min_length": 10,
+      "max_length": 13,
+      "top_values": [
+        {
+          "value": "901.245.378-9",
+          "count": 1
+        },
+        {
+          "value": "830.067.412-1",
+          "count": 1
+        },
+        {
+          "value": "9005842164",
+          "count": 1
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    },
+    {
+      "name": "Condición de pago",
+      "type": "string",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 4,
+      "min": null,
+      "max": null,
+      "mean": null,
+      "min_length": 7,
+      "max_length": 7,
+      "top_values": [
+        {
+          "value": "30 días",
+          "count": 3
+        },
+        {
+          "value": "Contado",
+          "count": 3
+        },
+        {
+          "value": "45 días",
+          "count": 2
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    }
+  ],
+  "baseline": null,
+  "checks": [
+    {
+      "check": "check_digit",
+      "column": "RUC",
+      "limit": 0,
+      "value": 2,
+      "passed": false,
+      "scheme": "ruc",
+      "invalid": {
+        "20557812644": 1,
+        "30558712644": 1
+      }
+    },
+    {
+      "check": "check_digit",
+      "column": "NIT",
+      "limit": 0,
+      "value": 1,
+      "passed": false,
+      "scheme": "nit",
+      "invalid": {
+        "830.067.412-1": 1
+      }
+    }
+  ]
+}

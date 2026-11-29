@@ -481,5 +481,12 @@
     "env": {"SOURCE_DATE_EPOCH": "1795780800"},
     "exit_code": 8,
     "about": "A Bolivian point-of-sale export (UTF-8, CRLF, ';', decimal comma, dot thousands, day-first dates) checked on 2026-11-27T12:00:00Z, its times at -04:00. The sale of 12 November went through a sheet with a US locale and came back month first, 11/12/2026, which reads day first as 11 December: --max-ahead 'Fecha venta=0' fails, 13 days 16 hours ahead (the day counts from its start), while --max-age passes, since a newest value ahead of the clock is fresh. The payment times, the last at 21:40 on the 26th, pass a 5-minute tolerance; the promised delivery dates are in the future on purpose and are not gated."
+  },
+  {
+    "name": "pe_supplier_master_check_digits",
+    "file": "pe_supplier_master.csv",
+    "args": ["--delimiter", "auto", "--na", "s/d", "--check-digit", "RUC=ruc", "--check-digit", "NIT=nit"],
+    "exit_code": 8,
+    "about": "A Peruvian importer's supplier master (UTF-8, CRLF, ';') with Peruvian suppliers identified by their RUC and Colombian ones by their NIT. --check-digit RUC=ruc fails on a RUC with two swapped digits (20557812644 for 20558712644) and on one whose prefix was mistyped (30, not a SUNAT prefix); --check-digit NIT=nit fails on a NIT with a mistyped check digit (830.067.412-1 for -0). The RUC of a person (prefix 10), the padded RUC, which is stripped, and the NIT written with and without separators pass; the s/d RUC and the empty NIT cells of the other country's suppliers are missing and not checked."
   }
 ]
