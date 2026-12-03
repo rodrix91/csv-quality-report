@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- Add `--column-sum TOTAL=PARTS` (repeatable) and `--sum-tolerance AMOUNT`: fail with exit code 8 when a row's `TOTAL` is not the sum of the comma-separated columns `PARTS`, a part written `-NAME` being subtracted, for amounts that must add up on every row (`Total = Subtotal + IVA - Descuento` on an invoice, `Neto = Bruto - Retención` on a settlement), where a recomputed column, a manual edit or two swapped digits leave every column a valid number that the one-column gates pass (`columns 'Subtotal' = 'Importe total' - 'ICE' - 'Exentas' (tolerance 0.01) fail in 1 of 9 checked rows: 1 does not add up (data row 4: "1.245,00" but the parts add up to 1254.00)`). Values are read with the reading options and added exactly as decimals; a missing part counts as 0, a row with a missing total is skipped, and a present cell that is not a number fails the row as "cannot be added". `--sum-tolerance` (default `0`, written with `.` or `,`) accepts a difference up to the amount, for columns rounded to cents one by one, and needs `--column-sum`. Checked in the single pass, column by column on each batch and without a cache (on a 1,000,000-row invoice file, one sum of four columns took 9.6 to 10.3 s against 6.5 to 7.1 s without the option, with the same peak memory). JSON item `column_sum` with `total`, `add`, `subtract`, `tolerance`, `checked`, `skipped`, `mismatches`, `uncomparable`, `mismatched_rows` and `uncomparable_rows`; reports without the option are byte-identical. Python API: `profile_file(..., column_sums=..., sum_tolerance=...)`, `build_report(...)` and `evaluate(report, column_sums=...)`, measured in `Report.sums` (`SumProfile`, `column_sum()` and `check_sum_tolerance()` in `csv_quality_report.profile`). The corpus gains a Bolivian shop's sales book export, and the guide to Spanish and Latin American exports a line for it (#333).
+
 ## [0.26.0] - 2026-11-29
 
 ### Added

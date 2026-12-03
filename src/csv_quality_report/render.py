@@ -12,6 +12,7 @@ from .checks import (
     CHECK_BASELINE_AGE,
     CHECK_CHECK_DIGIT,
     CHECK_COLUMN_ORDER,
+    CHECK_COLUMN_SUM,
     CHECK_CONSISTENT_VALUES,
     CHECK_DATE_SERIAL,
     CHECK_FORMULA,
@@ -354,6 +355,30 @@ def _column_order_fields(check: CheckResult) -> dict[str, Any]:
     }
 
 
+def _column_sum_fields(check: CheckResult) -> dict[str, Any]:
+    """JSON fields of a column_sum check: the sum, the row counts and the first rows."""
+    assert check.column_sum is not None
+    total, add, subtract = check.column_sum
+    return {
+        "total": total,
+        "add": list(add),
+        "subtract": list(subtract),
+        "tolerance": check.tolerance,
+        "checked": check.checked,
+        "skipped": check.skipped,
+        "mismatches": check.violations,
+        "uncomparable": check.uncomparable,
+        "mismatched_rows": [
+            {"row": row, "total": value, "sum": added}
+            for row, value, added in check.mismatched_rows
+        ],
+        "uncomparable_rows": [
+            {"row": row, "column": name, "value": value}
+            for row, name, value in check.unaddable_rows
+        ],
+    }
+
+
 def _required_when_fields(check: CheckResult) -> dict[str, Any]:
     """JSON fields of a required_when check: the condition, the row counts and the first rows."""
     return {
@@ -479,6 +504,7 @@ def render_json(
                 **(_unique_key_fields(c) if c.check == CHECK_UNIQUE_KEY else {}),
                 **(_column_order_fields(c) if c.check == CHECK_COLUMN_ORDER else {}),
                 **(_required_when_fields(c) if c.check == CHECK_REQUIRED_WHEN else {}),
+                **(_column_sum_fields(c) if c.check == CHECK_COLUMN_SUM else {}),
                 **(_allowed_fields(c) if c.check == CHECK_SCHEMA_CHANGE else {}),
                 **({"generated_at": c.generated_at} if c.check == CHECK_BASELINE_AGE else {}),
                 **({"newest": c.newest} if c.check in (CHECK_MAX_AGE, CHECK_MAX_AHEAD) else {}),

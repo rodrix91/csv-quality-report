@@ -10,6 +10,7 @@ import re
 import sys
 from collections.abc import Callable, Sequence
 from datetime import date, timedelta
+from decimal import Decimal
 from pathlib import Path
 from unicodedata import category
 
@@ -46,8 +47,10 @@ from .profile import (
     MIN_CODE_WIDTH,
     TOP_N,
     allowed_list,
+    check_sum_tolerance,
     code_width,
     column_order,
+    column_sum,
     compile_pattern,
     conditional_requirement,
     profile_file,
@@ -562,6 +565,40 @@ def _column_order(text: str) -> tuple[str, str, str]:
         raise argparse.ArgumentTypeError(usage + f"; {exc})") from None
 
 
+def _column_sum(text: str) -> tuple[str, tuple[str, ...], tuple[str, ...]]:
+    """Parse ``TOTAL=PART,PART,-PART`` for --column-sum.
+
+    The total is split from the parts at the last ``=`` and the parts at
+    commas, like --allowed-values, so TOTAL may contain ``=`` and the parts
+    may not; a part that starts with ``-`` is subtracted. Every name is
+    stripped, so ``Total = Subtotal, IVA, -Descuento`` works.
+    """
+    usage = (
+        f"invalid --column-sum value: {text!r} (use TOTAL=PART,PART,-PART, such as "
+        "'Total=Subtotal,IVA,-Descuento'"
+    )
+    total, sep, listed = text.rpartition("=")
+    parts = [part.strip() for part in listed.split(",")]
+    if not sep:
+        raise argparse.ArgumentTypeError(usage + ")")
+    add = [part for part in parts if not part.startswith("-")]
+    subtract = [part[1:].strip() for part in parts if part.startswith("-")]
+    try:
+        return column_sum(total.strip(), add, subtract)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(usage + f"; {exc})") from None
+
+
+def _sum_tolerance(text: str) -> Decimal:
+    """Parse the --sum-tolerance amount, a decimal >= 0 written with ``.`` or ``,``."""
+    try:
+        return check_sum_tolerance(text)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(
+            f"invalid --sum-tolerance value: {text!r} ({exc}; use an amount such as 0.01)"
+        ) from None
+
+
 def _require_when(name: str, condition: str) -> tuple[str, str, tuple[str, ...]]:
     """Parse ``NAME`` and ``COLUMN=V1,V2`` for --require-when.
 
@@ -870,6 +907,26 @@ def build_parser() -> argparse.ArgumentParser:
         "'Entregado<=Pedido'; numbers compare with numbers and dates or date-times with "
         "each other, read with the reading options; rows with a missing cell are skipped, "
         "and rows whose values cannot be compared fail; repeatable",
+    )
+    gates.add_argument(
+        "--column-sum",
+        type=_column_sum,
+        action="append",
+        default=[],
+        metavar="TOTAL=PARTS",
+        help="fail if a row's value in column TOTAL is not the sum of the comma-separated "
+        "columns PARTS, where a part written -NAME is subtracted, such as "
+        "'Total=Subtotal,IVA,-Descuento'; read with the reading options and added exactly; "
+        "a missing part counts as 0, rows with a missing total are skipped, and rows with a "
+        "value that is not a number fail; repeatable",
+    )
+    gates.add_argument(
+        "--sum-tolerance",
+        type=_sum_tolerance,
+        default=None,
+        metavar="AMOUNT",
+        help="with --column-sum: accept a total that differs from the sum of its parts by at "
+        "most AMOUNT, such as 0.01 for columns rounded to cents one by one (default 0)",
     )
     gates.add_argument(
         "--require-when",
@@ -1343,6 +1400,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                 )
         if args.month_names and args.date_order is None:
             raise ValueError("--month-names needs --date-order (the order of day, month and year)")
+        if args.sum_tolerance is not None and not args.column_sum:
+            raise ValueError("--sum-tolerance needs --column-sum (it only applies to those checks)")
         if args.na_ignore_case and not args.na:
             raise ValueError("--na-ignore-case needs --na (the missing-value texts to match)")
         if args.utc_offset is not None and not (args.max_age or args.max_ahead):
@@ -1396,6 +1455,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             forbid_untrimmed=args.forbid_untrimmed,  # a repeated name gives one check
             required_when=args.require_when,  # a repeated requirement gives one check
             forbid_lost_zeros=dict(args.forbid_lost_zeros),  # the last width for a name wins
+            column_sums=args.column_sum,  # a repeated sum gives one check
+            sum_tolerance=args.sum_tolerance or 0,
             skip_lines=args.skip_lines,
             skip_footer=args.skip_footer,
             trailing_delimiter=args.trailing_delimiter,
@@ -1430,6 +1491,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         forbid_untrimmed=args.forbid_untrimmed,  # a repeated name gives one check
         required_when=args.require_when,  # a repeated requirement gives one check
         forbid_lost_zeros=dict(args.forbid_lost_zeros),  # the last width for a name wins
+        column_sums=args.column_sum,  # a repeated sum gives one check
         column_max_ages=dict(args.max_age),  # the last limit for a name wins
         column_max_aheads=dict(args.max_ahead),  # the last limit for a name wins
         now=now,

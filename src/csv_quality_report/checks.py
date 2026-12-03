@@ -35,11 +35,13 @@ from .profile import (
     PresenceProfile,
     Report,
     ScientificProfile,
+    SumProfile,
     UntrimmedProfile,
     VariantProfile,
     allowed_list,
     code_width,
     column_order,
+    column_sum,
     compile_pattern,
     conditional_requirement,
     key_columns,
@@ -78,6 +80,7 @@ CHECK_FORMULA = "formula"
 CHECK_UNTRIMMED = "untrimmed"
 CHECK_LOST_ZEROS = "lost_zeros"
 CHECK_REQUIRED_WHEN = "required_when"
+CHECK_COLUMN_SUM = "column_sum"
 # A baseline stamped up to this many seconds after the clock counts as 0
 # seconds old (clocks of two machines differ a little); later is an error.
 CLOCK_SKEW_TOLERANCE = 300
@@ -193,6 +196,14 @@ class CheckResult:
     when: str = ""
     when_values: tuple[str, ...] = ()
     missing_rows: tuple[tuple[int, str], ...] = ()
+    # column_sum checks: (total, added columns, subtracted columns) and the
+    # tolerance; ``checked``, ``skipped``, ``violations`` (the rows that do not
+    # add up) and ``uncomparable`` count rows, and the first of each are listed
+    # as (data row, total as read, sum) and (data row, column, value).
+    column_sum: tuple[str, tuple[str, ...], tuple[str, ...]] | None = None
+    tolerance: str = ""
+    mismatched_rows: tuple[tuple[int, str, str], ...] = ()
+    unaddable_rows: tuple[tuple[int, str, str], ...] = ()
 
     def describe(self) -> str:
         """One-line, human-readable explanation used on stderr and in Markdown."""
@@ -271,6 +282,8 @@ class CheckResult:
             return self._describe_lost_zeros()
         if self.check == CHECK_REQUIRED_WHEN:
             return self._describe_required_when()
+        if self.check == CHECK_COLUMN_SUM:
+            return self._describe_column_sum()
         if self.check == CHECK_MIN_ROWS:
             rows = int(self.value)
             noun = "data row" if rows == 1 else "data rows"
@@ -406,6 +419,56 @@ class CheckResult:
             f"column '{self.column}' has {count} {'cell' if count == 1 else 'cells'} with "
             "leading or trailing whitespace (joins and lookups on the column miss them; trim "
             "the column before exporting)" + (f": {examples}" if examples else "")
+        )
+
+    def _describe_column_sum(self) -> str:
+        assert self.column_sum is not None
+        total, add, subtract = self.column_sum
+        terms = [f"'{name}'" for name in add]
+        expression = " + ".join(terms) if terms else ""
+        for name in subtract:
+            expression += f" - '{name}'" if expression else f"-'{name}'"
+        names = f"columns '{total}' = {expression}"
+        if self.tolerance != "0":
+            names += f" (tolerance {self.tolerance})"
+        skipped = ""
+        if self.skipped:
+            noun = (
+                "row with a missing total was"
+                if self.skipped == 1
+                else "rows with a missing total were"
+            )
+            skipped = f"; {self.skipped} {noun} skipped"
+        noun = "row" if self.checked == 1 else "rows"
+        if self.passed:
+            if not self.checked:
+                return f"{names} have no rows with a total to check{skipped}"
+            every = "the checked row" if self.checked == 1 else f"all {self.checked} checked rows"
+            return f"{names} add up in {every}{skipped}"
+        parts = []
+        if self.violations:
+            rows = "; ".join(
+                f'data row {number}: "{_visible(value)}" but the parts add up to {added}'
+                for number, value, added in self.mismatched_rows
+            )
+            more = ", ..." if self.violations > len(self.mismatched_rows) and rows else ""
+            parts.append(
+                f"{self.violations} {'does' if self.violations == 1 else 'do'} not add up"
+                + (f" ({rows}{more})" if rows else "")
+            )
+        if self.uncomparable:
+            rows = "; ".join(
+                f"data row {number}: '{name}' is \"{_visible(value)}\""
+                for number, name, value in self.unaddable_rows
+            )
+            more = ", ..." if self.uncomparable > len(self.unaddable_rows) and rows else ""
+            parts.append(
+                f"{self.uncomparable} cannot be added" + (f" ({rows}{more})" if rows else "")
+            )
+        return (
+            f"{names} fail in {int(self.value)} of {self.checked} checked {noun}: "
+            + "; ".join(parts)
+            + skipped
         )
 
     def _describe_required_when(self) -> str:
@@ -1580,6 +1643,26 @@ def _required_when_check(profile: ConditionalProfile) -> CheckResult:
     )
 
 
+def _column_sum_check(profile: SumProfile) -> CheckResult:
+    """A check that fails when a checked row does not add up or cannot be added."""
+    failing = profile.mismatches + profile.uncomparable
+    return CheckResult(
+        check=CHECK_COLUMN_SUM,
+        column=None,
+        limit=0,
+        value=failing,
+        passed=failing == 0,
+        skipped=profile.skipped,
+        column_sum=(profile.total, profile.add, profile.subtract),
+        tolerance=profile.tolerance,
+        checked=profile.checked,
+        violations=profile.mismatches,
+        uncomparable=profile.uncomparable,
+        mismatched_rows=profile.examples,
+        unaddable_rows=profile.uncomparable_examples,
+    )
+
+
 def _unique_key_check(key: KeyProfile) -> CheckResult:
     """A check that fails when two checked rows share the values of ``key``'s columns."""
     return CheckResult(
@@ -1630,6 +1713,7 @@ def evaluate(
     required_when: Iterable[tuple[str, str, Iterable[str]]] = (),
     forbid_lost_zeros: Mapping[str, int] | None = None,
     column_max_aheads: Mapping[str, int] | None = None,
+    column_sums: Iterable[tuple[str, Iterable[str], Iterable[str]]] = (),
 ) -> list[CheckResult]:
     """Evaluate the requested thresholds; a value equal to its limit passes.
 
@@ -1848,6 +1932,21 @@ def evaluate(
     the number that meet it, and ``missing_rows`` lists the first failing
     rows as ``(data row, condition value)``. The columns may be left out of
     the profile by ``columns``. Unknown names fail as ``required_column``.
+
+    ``column_sums`` are ``(total, add, subtract)`` triples, such as
+    ``("Total", ["Subtotal", "IVA"], ["Descuento"])``: every row's ``total``
+    must be the sum of its ``add`` columns minus its ``subtract`` columns,
+    added exactly as decimals, within the tolerance the report was profiled
+    with. The report must have been built with the same triples
+    (``profile_file(..., column_sums=..., sum_tolerance=...)``), which adds
+    the rows in the single pass (``Report.sums``); a triple it lacks raises
+    ``ValueError``, and so does an invalid one. The check's ``value`` is the
+    number of checked rows that do not add up (``violations``) or that hold a
+    cell that is not a number (``uncomparable``); rows with a missing total
+    are ``skipped``, and a missing part counts as 0. ``mismatched_rows`` and
+    ``unaddable_rows`` list the first of those rows. The columns may be left
+    out of the profile by ``columns``. Unknown names fail as
+    ``required_column``.
 
     ``required_columns`` are matched exactly (case-sensitive) against the
     file's whole header (``Report.header``, after duplicate-name suffixes),
@@ -2161,9 +2260,22 @@ def evaluate(
                 "was not profiled with it"
             )
         results.append(_required_when_check(measured_condition))
+    sums = list(dict.fromkeys(column_sum(*spec) for spec in column_sums))
+    measured_sums = {(m.total, m.add, m.subtract): m for m in report.sums}
+    for spec in sums:
+        total, add, subtract = spec
+        if not present.issuperset((total, *add, *subtract)):
+            continue  # the unknown names are reported below as missing required columns
+        measured_sum = measured_sums.get(spec)
+        if measured_sum is None:
+            raise ValueError(
+                f"column {total!r} has a column_sum check but the report was not profiled with it"
+            )
+        results.append(_column_sum_check(measured_sum))
     key_names = [name for columns in keys for name in columns]
     order_names = [name for left, _, right in orders for name in (left, right)]
     condition_names = [name for target, when, _ in conditions for name in (target, when)]
+    sum_names = [name for total, add, subtract in sums for name in (total, *add, *subtract)]
     unknown_limited = (
         name
         for name in [
@@ -2175,6 +2287,7 @@ def evaluate(
             *key_names,
             *order_names,
             *condition_names,
+            *sum_names,
             *max_ages,
             *max_aheads,
             *domains,
