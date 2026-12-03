@@ -488,5 +488,12 @@
     "args": ["--delimiter", "auto", "--na", "s/d", "--check-digit", "RUC=ruc", "--check-digit", "NIT=nit"],
     "exit_code": 8,
     "about": "A Peruvian importer's supplier master (UTF-8, CRLF, ';') with Peruvian suppliers identified by their RUC and Colombian ones by their NIT. --check-digit RUC=ruc fails on a RUC with two swapped digits (20557812644 for 20558712644) and on one whose prefix was mistyped (30, not a SUNAT prefix); --check-digit NIT=nit fails on a NIT with a mistyped check digit (830.067.412-1 for -0). The RUC of a person (prefix 10), the padded RUC, which is stripped, and the NIT written with and without separators pass; the s/d RUC and the empty NIT cells of the other country's suppliers are missing and not checked."
+  },
+  {
+    "name": "bo_sales_book_sums",
+    "file": "bo_sales_book.csv",
+    "args": ["--encoding", "cp1252", "--delimiter", "auto", "--decimal-comma", "--thousands", ".", "--date-order", "dmy", "--na", "s/d", "--column-sum", "Subtotal=Importe total,-ICE,-Exentas", "--column-sum", "Importe base=Subtotal,-Descuentos", "--sum-tolerance", "0,01"],
+    "exit_code": 8,
+    "about": "A Bolivian shop's sales book export (cp1252, CRLF, ';', decimal comma, dot thousands, day-first dates) whose subtotal is the invoice total minus ICE and exempt sales and whose tax base is the subtotal minus discounts. Every amount is a valid number within any range, so only a row-level sum catches that invoice 1004 has a subtotal of 1.245,00 for a total of 1.254,00 (two digits swapped). The empty and s/d discounts count as 0; the one-cent difference of invoice 1007 (999,99 - 10,00 against 990,00, each column rounded on its own) is within --sum-tolerance 0,01; the hand-typed 'ver nota' discount of invoice 1009 cannot be added and fails too."
   }
 ]

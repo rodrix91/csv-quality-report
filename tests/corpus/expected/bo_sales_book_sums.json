@@ -1,0 +1,365 @@
+{
+  "source": "tests/corpus/bo_sales_book.csv",
+  "rows": 9,
+  "truncated": false,
+  "delimiter": ";",
+  "delimiter_detected": true,
+  "sep_line": false,
+  "na_tokens": [
+    "s/d"
+  ],
+  "top_n": 3,
+  "compressed": false,
+  "encoding": "cp1252",
+  "thousands": ".",
+  "date_order": "dmy",
+  "bool_words": [],
+  "number_affixes": [],
+  "accounting_negatives": false,
+  "selected_columns": null,
+  "header_columns": 10,
+  "duplicate_rows": 0,
+  "untrimmed_columns": [],
+  "columns": [
+    {
+      "name": "Fecha",
+      "type": "date",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 5,
+      "min": "2026-11-03",
+      "max": "2026-11-07",
+      "mean": null,
+      "min_length": 10,
+      "max_length": 10,
+      "top_values": [
+        {
+          "value": "03/11/2026",
+          "count": 2
+        },
+        {
+          "value": "04/11/2026",
+          "count": 2
+        },
+        {
+          "value": "05/11/2026",
+          "count": 2
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    },
+    {
+      "name": "Nº Factura",
+      "type": "int",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 9,
+      "min": 1001,
+      "max": 1009,
+      "mean": 1005.0,
+      "min_length": 4,
+      "max_length": 4,
+      "top_values": [
+        {
+          "value": "1001",
+          "count": 1
+        },
+        {
+          "value": "1002",
+          "count": 1
+        },
+        {
+          "value": "1003",
+          "count": 1
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    },
+    {
+      "name": "NIT/CI cliente",
+      "type": "int",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 9,
+      "min": 0,
+      "max": 1020304025,
+      "mean": 117075000.0,
+      "min_length": 1,
+      "max_length": 10,
+      "top_values": [
+        {
+          "value": "1234567",
+          "count": 1
+        },
+        {
+          "value": "4455667",
+          "count": 1
+        },
+        {
+          "value": "1020304025",
+          "count": 1
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    },
+    {
+      "name": "Importe total",
+      "type": "float",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 9,
+      "min": 0.0,
+      "max": 2450.0,
+      "mean": 1002.18,
+      "min_length": 4,
+      "max_length": 8,
+      "top_values": [
+        {
+          "value": "1.130,00",
+          "count": 1
+        },
+        {
+          "value": "580,50",
+          "count": 1
+        },
+        {
+          "value": "2.450,00",
+          "count": 1
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    },
+    {
+      "name": "ICE",
+      "type": "float",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 2,
+      "min": 0.0,
+      "max": 150.0,
+      "mean": 16.6667,
+      "min_length": 4,
+      "max_length": 6,
+      "top_values": [
+        {
+          "value": "0,00",
+          "count": 8
+        },
+        {
+          "value": "150,00",
+          "count": 1
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    },
+    {
+      "name": "Exentas",
+      "type": "float",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 2,
+      "min": 0.0,
+      "max": 45.1,
+      "mean": 5.01111,
+      "min_length": 4,
+      "max_length": 5,
+      "top_values": [
+        {
+          "value": "0,00",
+          "count": 8
+        },
+        {
+          "value": "45,10",
+          "count": 1
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    },
+    {
+      "name": "Subtotal",
+      "type": "float",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 9,
+      "min": 0.0,
+      "max": 2300.0,
+      "mean": 979.499,
+      "min_length": 4,
+      "max_length": 8,
+      "top_values": [
+        {
+          "value": "1.130,00",
+          "count": 1
+        },
+        {
+          "value": "580,50",
+          "count": 1
+        },
+        {
+          "value": "2.300,00",
+          "count": 1
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    },
+    {
+      "name": "Descuentos",
+      "type": "string",
+      "type_hint": null,
+      "missing": 2,
+      "missing_pct": 22.2,
+      "distinct": 4,
+      "min": null,
+      "max": null,
+      "mean": null,
+      "min_length": 4,
+      "max_length": 8,
+      "top_values": [
+        {
+          "value": "0,00",
+          "count": 4
+        },
+        {
+          "value": "30,00",
+          "count": 1
+        },
+        {
+          "value": "10,00",
+          "count": 1
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    },
+    {
+      "name": "Importe base",
+      "type": "float",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 9,
+      "min": 0.0,
+      "max": 2300.0,
+      "mean": 969.5,
+      "min_length": 4,
+      "max_length": 8,
+      "top_values": [
+        {
+          "value": "1.100,00",
+          "count": 1
+        },
+        {
+          "value": "580,50",
+          "count": 1
+        },
+        {
+          "value": "2.300,00",
+          "count": 1
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    },
+    {
+      "name": "Débito fiscal",
+      "type": "float",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 9,
+      "min": 0.0,
+      "max": 299.0,
+      "mean": 126.036,
+      "min_length": 4,
+      "max_length": 6,
+      "top_values": [
+        {
+          "value": "143,00",
+          "count": 1
+        },
+        {
+          "value": "75,47",
+          "count": 1
+        },
+        {
+          "value": "299,00",
+          "count": 1
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    }
+  ],
+  "baseline": null,
+  "checks": [
+    {
+      "check": "column_sum",
+      "column": null,
+      "limit": 0,
+      "value": 1,
+      "passed": false,
+      "total": "Subtotal",
+      "add": [
+        "Importe total"
+      ],
+      "subtract": [
+        "ICE",
+        "Exentas"
+      ],
+      "tolerance": "0.01",
+      "checked": 9,
+      "skipped": 0,
+      "mismatches": 1,
+      "uncomparable": 0,
+      "mismatched_rows": [
+        {
+          "row": 4,
+          "total": "1.245,00",
+          "sum": "1254.00"
+        }
+      ],
+      "uncomparable_rows": []
+    },
+    {
+      "check": "column_sum",
+      "column": null,
+      "limit": 0,
+      "value": 1,
+      "passed": false,
+      "total": "Importe base",
+      "add": [
+        "Subtotal"
+      ],
+      "subtract": [
+        "Descuentos"
+      ],
+      "tolerance": "0.01",
+      "checked": 9,
+      "skipped": 0,
+      "mismatches": 0,
+      "uncomparable": 1,
+      "mismatched_rows": [],
+      "uncomparable_rows": [
+        {
+          "row": 9,
+          "column": "Descuentos",
+          "value": "ver nota"
+        }
+      ]
+    }
+  ]
+}

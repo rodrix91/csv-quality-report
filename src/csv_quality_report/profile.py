@@ -10,6 +10,7 @@ from collections import Counter, deque
 from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import date, datetime, timedelta
+from decimal import MAX_EMAX, MAX_PREC, MIN_EMIN, Context, Decimal, InvalidOperation, localcontext
 from itertools import compress, islice, repeat
 from operator import itemgetter
 from typing import Any
@@ -685,6 +686,81 @@ def conditional_requirement(
     return column, when, listed
 
 
+@dataclass(frozen=True)
+class SumProfile:
+    """How many rows have a total that is not the sum of its parts (``--column-sum``).
+
+    Each row's cells are read as the report reads numbers (stripped, with the
+    reading rules: decimal comma, thousands, number affixes, accounting
+    negatives) and added exactly, as decimals: the ``add`` columns are added
+    and the ``subtract`` columns subtracted. A row passes when its ``total``
+    differs from that sum by at most ``tolerance`` (a decimal written plainly,
+    such as ``"0.01"``). A missing part (empty or an ``na_tokens`` text) counts
+    as 0; a row with a missing ``total`` is not checked and counts as
+    ``skipped``. A row with a present cell that is not a number (text, a
+    date, a boolean) counts as ``uncomparable``; one whose total differs
+    counts in ``mismatches``. ``examples`` are the first ``top_n``
+    mismatches as ``(data row, total as read, sum)``, and
+    ``uncomparable_examples`` the first rows that could not be added as
+    ``(data row, column, value)``, naming the first such cell; data rows are
+    counted from 1 after the header. All counts are exact for any number of
+    rows.
+    """
+
+    total: str
+    add: tuple[str, ...]
+    subtract: tuple[str, ...]
+    tolerance: str
+    checked: int  # rows whose total is present
+    skipped: int  # rows with a missing total
+    mismatches: int  # checked rows whose total is not the sum of the parts
+    uncomparable: int  # checked rows with a cell that is not a number
+    examples: tuple[tuple[int, str, str], ...] = ()
+    uncomparable_examples: tuple[tuple[int, str, str], ...] = ()
+
+
+def column_sum(
+    total: str, add: Iterable[str], subtract: Iterable[str] = ()
+) -> tuple[str, tuple[str, ...], tuple[str, ...]]:
+    """``(total, add, subtract)`` validated; ``ValueError`` when a part is not usable.
+
+    Every name must be a non-empty text, there must be at least one part,
+    and no column may appear twice (the total among its parts included).
+    """
+    if isinstance(add, str) or isinstance(subtract, str):
+        raise ValueError("the parts of a column sum are lists of column names, not a text")
+    added, subtracted = tuple(add), tuple(subtract)
+    names = (total, *added, *subtracted)
+    if not all(isinstance(name, str) and name for name in names):
+        raise ValueError(f"a column sum needs non-empty column names, not {names!r}")
+    if len(names) < 2:
+        raise ValueError(f"the column sum of {total!r} needs at least one part")
+    repeated = next((name for name in names if names.count(name) > 1), None)
+    if repeated is not None:
+        raise ValueError(f"the column sum of {total!r} names the column {repeated!r} twice")
+    return total, added, subtracted
+
+
+def check_sum_tolerance(tolerance: str | int | Decimal) -> Decimal:
+    """``tolerance`` as a ``Decimal``; ``ValueError`` unless it is a finite number >= 0.
+
+    A text may use ``.`` or ``,`` as its decimal mark (``"0.01"``, ``"0,01"``);
+    binary floats are refused, since ``0.1`` is not exactly a tenth.
+    """
+    if isinstance(tolerance, bool) or not isinstance(tolerance, str | int | Decimal):
+        raise ValueError(
+            f"a sum tolerance is a decimal text, an int or a Decimal, not {tolerance!r}"
+        )
+    text = tolerance.strip().replace(",", ".") if isinstance(tolerance, str) else tolerance
+    try:
+        amount = Decimal(text)
+    except InvalidOperation:
+        raise ValueError(f"a sum tolerance must be a number, not {tolerance!r}") from None
+    if not amount.is_finite() or amount < 0:
+        raise ValueError(f"a sum tolerance must be a finite number >= 0, not {tolerance!r}")
+    return amount if amount else Decimal(0)  # "-0" and "0.00" are written 0
+
+
 def check_na_ignore_case(na_ignore_case: bool, na_tokens: Iterable[str]) -> None:
     """``ValueError`` if ``na_ignore_case`` is set without any non-blank ``na_tokens``."""
     if na_ignore_case and not any(token.strip() for token in na_tokens):
@@ -754,6 +830,7 @@ class Report:
     conditionals: tuple[ConditionalProfile, ...] = ()
     # --forbid-lost-zeros: one per profiled column
     lost_zeros: tuple[LostZerosProfile, ...] = ()
+    sums: tuple[SumProfile, ...] = ()  # --column-sum: one per sum whose columns all exist
 
 
 def _untrimmed_names(header: list[str]) -> tuple[str, ...]:
@@ -1406,6 +1483,185 @@ def _conditional_accumulators(
     ]
 
 
+# --column-sum: a context large enough that adding the numbers read below
+# never rounds.
+_EXACT = Context(prec=MAX_PREC, Emax=MAX_EMAX, Emin=MIN_EMIN)
+_NOT_A_NUMBER = object()  # a present cell that is not a number
+_ZERO = Decimal(0)
+_SumValue = Decimal | object | None  # None: a missing cell
+# Numbers as inference reads them (an int is a float without a decimal part),
+# with an exponent of at most three digits: an exact sum with 1e-999999999
+# would need a billion digits, so such values are not added.
+_SUM_NUMBER_RE = {
+    mark: re.compile(rf"^[+-]?(\d+{mark}\d*|{mark}\d+|\d+)([eE][+-]?\d{{1,3}})?$", re.ASCII)
+    for mark in (r"\.", ",")
+}
+
+
+def _sum_values(cells: list[str], rules: _Rules, na: set[str], fold: bool) -> list[_SumValue]:
+    """The exact numbers of one column's ``cells``, read with ``rules``.
+
+    Missing cells (empty or ``na``) are ``None``, and present cells that are
+    not numbers ``_NOT_A_NUMBER``. Nothing is cached, so memory does not grow
+    with the number of distinct amounts.
+    """
+    stripped = [cell.strip() for cell in cells]
+    keys = map(_fold_missing, stripped) if fold else stripped
+    present = [key not in na for key in keys]
+    plain = _plain_values(list(compress(stripped, present)), rules)
+    if rules.decimal_comma:
+        number = _SUM_NUMBER_RE[","].match
+        parsed = iter([Decimal(v.replace(",", ".")) if number(v) else _NOT_A_NUMBER for v in plain])
+    else:
+        number = _SUM_NUMBER_RE[r"\."].match
+        parsed = iter([Decimal(v) if number(v) else _NOT_A_NUMBER for v in plain])
+    return [next(parsed) if here else None for here in present]
+
+
+class _SumAccumulator:
+    """Rows whose total is not the sum of its parts (``--column-sum``), batch by batch."""
+
+    __slots__ = (
+        "added",
+        "columns",
+        "examples",
+        "limit",
+        "mismatches",
+        "positions",
+        "skipped",
+        "spec",
+        "tolerance",
+        "uncomparable",
+        "uncomparable_examples",
+    )
+
+    def __init__(
+        self,
+        spec: tuple[str, tuple[str, ...], tuple[str, ...]],
+        positions: tuple[int, ...],
+        tolerance: Decimal,
+        limit: int,
+    ) -> None:
+        self.spec = spec
+        total, add, subtract = spec
+        self.columns = (total, *add, *subtract)  # the name of each position
+        self.positions = positions  # the total's, then the parts'
+        self.added = len(add)  # the parts after the total that are added
+        self.tolerance = tolerance
+        self.limit = limit
+        self.skipped = 0
+        self.mismatches = 0
+        self.uncomparable = 0
+        self.examples: list[tuple[int, str, str]] = []
+        self.uncomparable_examples: list[tuple[int, str, str]] = []
+
+    def update(
+        self,
+        batch: list[list[str]],
+        start: int,
+        read: Mapping[int, list[_SumValue]],
+        unreadable: Mapping[int, set[int]],
+    ) -> None:
+        """Check the rows of ``batch``, the first of which is data row ``start + 1``.
+
+        ``read`` holds the numbers of each column of the batch and
+        ``unreadable`` the offsets of its cells that are not numbers, by
+        position (``_NOT_A_NUMBER`` is found by identity: comparing it with a
+        ``Decimal`` would be slow).
+        """
+        first, *others = self.positions
+        bad = set().union(*(unreadable[p] for p in self.positions))
+        totals = read[first]
+        # A missing part counts as 0.
+        parts = [[_ZERO if v is None else v for v in read[p]] for p in others]
+        added = self.added
+        tolerance = self.tolerance
+        with localcontext(_EXACT):
+            for offset, cells in enumerate(zip(totals, *parts, strict=True)):
+                total = cells[0]
+                if total is None:
+                    self.skipped += 1
+                elif offset in bad:
+                    self.uncomparable += 1
+                    if len(self.uncomparable_examples) < self.limit:
+                        index = next(i for i, c in enumerate(cells) if c is _NOT_A_NUMBER)
+                        value = batch[offset][self.positions[index]].strip()
+                        self.uncomparable_examples.append(
+                            (start + offset + 1, self.columns[index], value)
+                        )
+                else:
+                    amount = sum(cells[1 : added + 1]) - sum(cells[added + 1 :])
+                    if abs(total - amount) > tolerance:
+                        self.mismatches += 1
+                        if len(self.examples) < self.limit:
+                            value = batch[offset][first].strip()
+                            self.examples.append((start + offset + 1, value, str(amount)))
+
+    def finish(self, total: int) -> SumProfile:
+        name, add, subtract = self.spec
+        return SumProfile(
+            total=name,
+            add=add,
+            subtract=subtract,
+            tolerance=str(self.tolerance),
+            checked=total - self.skipped,
+            skipped=self.skipped,
+            mismatches=self.mismatches,
+            uncomparable=self.uncomparable,
+            examples=tuple(self.examples),
+            uncomparable_examples=tuple(self.uncomparable_examples),
+        )
+
+
+class _SumChecks:
+    """Every ``--column-sum`` of a pass; each column is read once per batch."""
+
+    __slots__ = ("accumulators", "fold", "na", "positions", "rules")
+
+    def __init__(
+        self,
+        header: list[str],
+        sums: Iterable[tuple[str, tuple[str, ...], tuple[str, ...]]],
+        tolerance: Decimal,
+        rules: _Rules,
+        na: set[str],
+        fold: bool,
+        limit: int,
+    ) -> None:
+        """One accumulator per distinct sum whose columns are all in ``header``.
+
+        Sums naming an unknown column are left out here: ``evaluate`` reports
+        those names as missing required columns.
+        """
+        position = {name: i for i, name in enumerate(header)}
+        self.accumulators = []
+        for spec in sums:
+            total, add, subtract = spec
+            names = (total, *add, *subtract)
+            if all(name in position for name in names):
+                positions = tuple(position[name] for name in names)
+                self.accumulators.append(_SumAccumulator(spec, positions, tolerance, limit))
+        self.positions = sorted({p for acc in self.accumulators for p in acc.positions})
+        self.rules = rules
+        self.na = na
+        self.fold = fold
+
+    def update(self, batch: list[list[str]], start: int) -> None:
+        """Check the rows of ``batch``, the first of which is data row ``start + 1``."""
+        read = {
+            p: _sum_values([row[p] for row in batch], self.rules, self.na, self.fold)
+            for p in self.positions
+        }
+        unreadable = {
+            p: {i for i, v in enumerate(values) if v is _NOT_A_NUMBER} for p, values in read.items()
+        }
+        for accumulator in self.accumulators:
+            accumulator.update(batch, start, read, unreadable)
+
+    def finish(self, total: int) -> tuple[SumProfile, ...]:
+        return tuple(accumulator.finish(total) for accumulator in self.accumulators)
+
+
 @dataclass(frozen=True)
 class _Profiled:
     columns: list[ColumnProfile]
@@ -1425,6 +1681,7 @@ class _Profiled:
     untrimmed_values: tuple[UntrimmedProfile, ...] = ()
     conditionals: tuple[ConditionalProfile, ...] = ()
     lost_zeros: tuple[LostZerosProfile, ...] = ()
+    sums: tuple[SumProfile, ...] = ()
 
 
 def _columns(
@@ -1504,6 +1761,8 @@ def profile_rows(
     forbid_untrimmed: Iterable[str] = (),
     required_when: Iterable[tuple[str, str, Iterable[str]]] = (),
     forbid_lost_zeros: Mapping[str, int] | None = None,
+    column_sums: Iterable[tuple[str, Iterable[str], Iterable[str]]] = (),
+    sum_tolerance: str | int | Decimal = 0,
 ) -> _Profiled:
     """Profile ``rows`` in a single pass; each row must have ``len(header)`` cells.
 
@@ -1611,6 +1870,17 @@ def profile_rows(
     lost its leading zeros. The widths are validated before any row is read;
     the distinct values are tested once, after the pass; a name that is not
     profiled is skipped.
+
+    ``column_sums`` are ``(total, add, subtract)`` triples, such as
+    ``("Total", ["Subtotal", "IVA"], ["Descuento"])``: each row's ``total``
+    must be the sum of its ``add`` columns minus its ``subtract`` columns,
+    within ``sum_tolerance`` (a decimal text such as ``"0.01"``, an int or a
+    ``Decimal``; 0 by default), added exactly (see ``SumProfile``). They are
+    checked in the same pass, and each distinct cell text of the columns is
+    read once. Rows are read whole, so the columns may be left out by
+    ``columns``. A sum with an unknown name is skipped (``evaluate`` reports
+    it); an invalid sum or tolerance raises ``ValueError`` before any row is
+    read. Without sums the pass does no extra work.
     """
     _validate_top_n(top_n)
     # Materialize one-shot iterables before validation and missing-cell accounting.
@@ -1631,6 +1901,8 @@ def profile_rows(
     presences = {name: required_list(values) for name, values in (required_values or {}).items()}
     orders = list(dict.fromkeys(column_order(*order) for order in column_orders))
     conditions = list(dict.fromkeys(conditional_requirement(*rule) for rule in required_when))
+    sums = list(dict.fromkeys(column_sum(*spec) for spec in column_sums))
+    tolerance = check_sum_tolerance(sum_tolerance)
     consistent = set(consistent_values)
     exact = set(forbid_scientific)
     garbled = set(forbid_mojibake)
@@ -1654,6 +1926,7 @@ def profile_rows(
     keys = _key_accumulators(header, unique_keys, top_n)
     order_checks = _order_accumulators(header, orders, rules, na, na_ignore_case, top_n)
     condition_checks = _conditional_accumulators(header, conditions, na, na_ignore_case, top_n)
+    sum_checks = _SumChecks(header, sums, tolerance, rules, na, na_ignore_case, top_n)
     total = 0
     # Work on batches of rows transposed into columns, so counting runs inside
     # Counter.update (implemented in C) instead of one Python step per cell.
@@ -1666,6 +1939,7 @@ def profile_rows(
             order.update(batch, total)
         for condition in condition_checks:
             condition.update(batch, total)
+        sum_checks.update(batch, total)
         total += len(batch)
         seen.update(map(_row_digest, batch))
         for key in keys:
@@ -1712,6 +1986,7 @@ def profile_rows(
         lost_zeros=tuple(
             _lost_zeros(acc, widths[acc.name], top_n) for acc in accumulators if acc.name in widths
         ),
+        sums=sum_checks.finish(total),
     )
 
 
@@ -1947,6 +2222,7 @@ def _report(
         untrimmed_values=result.untrimmed_values,
         conditionals=result.conditionals,
         lost_zeros=result.lost_zeros,
+        sums=result.sums,
     )
 
 
@@ -1977,6 +2253,8 @@ def build_report(
     forbid_untrimmed: Iterable[str] = (),
     required_when: Iterable[tuple[str, str, Iterable[str]]] = (),
     forbid_lost_zeros: Mapping[str, int] | None = None,
+    column_sums: Iterable[tuple[str, Iterable[str], Iterable[str]]] = (),
+    sum_tolerance: str | int | Decimal = 0,
 ) -> Report:
     """Profile every column of an in-memory ``table``.
 
@@ -2018,9 +2296,12 @@ def build_report(
     ``required_when`` are ``(column, when, values)`` triples such as
     ``("Fecha entrega", "Estado", ["Entregado"])``: a row whose ``when`` cell
     holds one of ``values`` must have ``column`` (``Report.conditionals``);
-    and ``forbid_lost_zeros`` maps code columns to their number of digits,
+    ``forbid_lost_zeros`` maps code columns to their number of digits,
     such as ``{"Código DANE": 5}``: a value of fewer digits, such as
-    ``5001`` for ``05001``, lost its leading zeros (``Report.lost_zeros``).
+    ``5001`` for ``05001``, lost its leading zeros (``Report.lost_zeros``);
+    and ``column_sums`` are ``(total, add, subtract)`` triples such as
+    ``("Total", ["Subtotal", "IVA"], [])``: each row's total must be the sum
+    of its parts, within ``sum_tolerance`` (``Report.sums``).
     """
     _validate_top_n(top_n)
     tokens = tuple(na_tokens)
@@ -2052,6 +2333,8 @@ def build_report(
         forbid_untrimmed=forbid_untrimmed,
         required_when=required_when,
         forbid_lost_zeros=forbid_lost_zeros,
+        column_sums=column_sums,
+        sum_tolerance=sum_tolerance,
     )
     return _report(
         result,
@@ -2103,6 +2386,8 @@ def profile_file(
     forbid_untrimmed: Iterable[str] = (),
     required_when: Iterable[tuple[str, str, Iterable[str]]] = (),
     forbid_lost_zeros: Mapping[str, int] | None = None,
+    column_sums: Iterable[tuple[str, Iterable[str], Iterable[str]]] = (),
+    sum_tolerance: str | int | Decimal = 0,
 ) -> Report:
     """Stream ``path`` and profile it without loading the whole file into memory.
 
@@ -2117,8 +2402,8 @@ def profile_file(
     ``na_ignore_case``, ``check_digits``, ``required_values``,
     ``column_orders``, ``consistent_values``, ``forbid_scientific``,
     ``forbid_mojibake``, ``forbid_date_serial``, ``forbid_formula``,
-    ``forbid_untrimmed``, ``required_when`` and ``forbid_lost_zeros`` are as
-    in ``build_report``.
+    ``forbid_untrimmed``, ``required_when``, ``forbid_lost_zeros``,
+    ``column_sums`` and ``sum_tolerance`` are as in ``build_report``.
     """
     _validate_top_n(top_n)
     tokens = tuple(na_tokens)
@@ -2160,6 +2445,8 @@ def profile_file(
             forbid_untrimmed=forbid_untrimmed,
             required_when=required_when,
             forbid_lost_zeros=forbid_lost_zeros,
+            column_sums=column_sums,
+            sum_tolerance=sum_tolerance,
         )
         return _report(
             result,
