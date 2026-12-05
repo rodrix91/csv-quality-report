@@ -13,8 +13,13 @@ def validate_report_path(raw: str, workspace_raw: str) -> None:
         raise ValueError("report-path must name a file, not a directory")
     if "\n" in raw or "\r" in raw:
         raise ValueError("report-path must not contain line breaks")
-    if any(ord(char) < 32 or 127 <= ord(char) <= 159 for char in raw):
-        raise ValueError("report-path must not contain terminal control characters")
+    if any(
+        ord(char) < 32
+        or 127 <= ord(char) <= 159
+        or char in "\u061c\u200e\u200f\u2028\u2029\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+        for char in raw
+    ):
+        raise ValueError("report-path must not contain terminal control characters or Unicode direction/line controls")
     path = Path(raw)
     if path.is_absolute():
         raise ValueError("report-path must be relative to GITHUB_WORKSPACE")
