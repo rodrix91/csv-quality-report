@@ -19,10 +19,12 @@ def validate_read_path(raw: str, workspace_raw: str, label: str) -> None:
     if any(
         ord(char) < 32
         or 127 <= ord(char) <= 159
-        or char in "\u061c\u200e\u200f\u2028\u2029\u202a\u202b\u202c\u202d\u202e\u2066\u2067\u2068\u2069"
+        or ord(char) in (0x061C, 0x200E, 0x200F, 0x2028, 0x2029)
+        or 0x202A <= ord(char) <= 0x202E
+        or 0x2066 <= ord(char) <= 0x2069
         for char in raw
     ):
-        raise ValueError(f"{label} must not contain terminal control characters or Unicode direction/line controls")
+        raise ValueError(f"{label} must not contain terminal control characters")
     path = Path(raw)
     if path.is_absolute():
         raise ValueError(f"{label} must be relative to GITHUB_WORKSPACE")
