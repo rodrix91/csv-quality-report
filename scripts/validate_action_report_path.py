@@ -13,7 +13,14 @@ def validate_report_path(raw: str, workspace_raw: str) -> None:
         raise ValueError("report-path must name a file, not a directory")
     if "\n" in raw or "\r" in raw:
         raise ValueError("report-path must not contain line breaks")
-    if any(ord(char) < 32 or 127 <= ord(char) <= 159 for char in raw):
+    if any(
+        ord(char) < 32
+        or 127 <= ord(char) <= 159
+        or ord(char) in (0x061C, 0x200E, 0x200F, 0x2028, 0x2029)
+        or 0x202A <= ord(char) <= 0x202E
+        or 0x2066 <= ord(char) <= 0x2069
+        for char in raw
+    ):
         raise ValueError("report-path must not contain terminal control characters")
     path = Path(raw)
     if path.is_absolute():
