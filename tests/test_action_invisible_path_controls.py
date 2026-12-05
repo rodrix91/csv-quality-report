@@ -20,7 +20,32 @@ SCRIPTS = ROOT / "scripts"
         ("validate_action_report_path.py", None),
     ],
 )
-@pytest.mark.parametrize("control", ["\t", "\x01", "\x07", "\x1b", "\x7f", "\x85", "\x9f"])
+@pytest.mark.parametrize(
+    "control",
+    [
+        "\t",
+        "\x01",
+        "\x07",
+        "\x1b",
+        "\x7f",
+        "\x85",
+        "\x9f",
+        "\u061c",
+        "\u200e",
+        "\u200f",
+        "\u2028",
+        "\u2029",
+        "\u202a",
+        "\u202b",
+        "\u202c",
+        "\u202d",
+        "\u202e",
+        "\u2066",
+        "\u2067",
+        "\u2068",
+        "\u2069",
+    ],
+)
 def test_invisible_path_controls_are_rejected(
     script: str, kind: str | None, control: str, tmp_path: Path
 ) -> None:
