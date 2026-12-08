@@ -155,6 +155,8 @@ class CheckResult:
     newest: str | None = None  # max_age and max_ahead checks: the column's newest value
     allowed: tuple[str, ...] = ()  # allowed_values checks: the values given
     unexpected: tuple[tuple[str, int], ...] = ()  # allowed_values: most frequent (value, cells)
+    # allowed_values checks from --allowed-values-file: the file the values came from
+    allowed_file: str | None = None
     pattern: str = ""  # pattern checks: the regular expression given
     mismatched: tuple[tuple[str, int], ...] = ()  # pattern checks: most frequent (value, cells)
     scheme: str = ""  # check_digit checks: the scheme given, such as "cuit"

@@ -216,6 +216,13 @@ runs:
               annotate error "--options-file is not supported in Action args; use the options-file input"
               finish 2 "" false
               ;;
+            # A values file is read from any path the CLI can open, and its first
+            # values reach the report (#336); the Action does not check that path yet.
+            # Only --allowed-values-file starts with --allowed-values-.
+            --allowed-values-*)
+              annotate error "--allowed-values-file is not supported in the Action yet; use --allowed-values or run the standalone CLI"
+              finish 2 "" false
+              ;;
           esac
         done
 

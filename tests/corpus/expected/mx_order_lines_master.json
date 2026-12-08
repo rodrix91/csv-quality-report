@@ -1,0 +1,298 @@
+{
+  "source": "tests/corpus/mx_order_lines.csv",
+  "rows": 9,
+  "truncated": false,
+  "delimiter": ",",
+  "delimiter_detected": true,
+  "sep_line": false,
+  "na_tokens": [
+    "s/d"
+  ],
+  "top_n": 3,
+  "compressed": false,
+  "encoding": "utf-8",
+  "thousands": null,
+  "date_order": null,
+  "bool_words": [],
+  "number_affixes": [],
+  "accounting_negatives": false,
+  "selected_columns": null,
+  "header_columns": 8,
+  "duplicate_rows": 0,
+  "untrimmed_columns": [],
+  "columns": [
+    {
+      "name": "Pedido",
+      "type": "string",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 7,
+      "min": null,
+      "max": null,
+      "mean": null,
+      "min_length": 8,
+      "max_length": 8,
+      "top_values": [
+        {
+          "value": "OV-24581",
+          "count": 2
+        },
+        {
+          "value": "OV-24584",
+          "count": 2
+        },
+        {
+          "value": "OV-24582",
+          "count": 1
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    },
+    {
+      "name": "Fecha",
+      "type": "date",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 3,
+      "min": "2026-12-01",
+      "max": "2026-12-03",
+      "mean": null,
+      "min_length": 10,
+      "max_length": 10,
+      "top_values": [
+        {
+          "value": "2026-12-01",
+          "count": 3
+        },
+        {
+          "value": "2026-12-02",
+          "count": 3
+        },
+        {
+          "value": "2026-12-03",
+          "count": 3
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    },
+    {
+      "name": "Cliente",
+      "type": "string",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 4,
+      "min": null,
+      "max": null,
+      "mean": null,
+      "min_length": 6,
+      "max_length": 6,
+      "top_values": [
+        {
+          "value": "C-1042",
+          "count": 3
+        },
+        {
+          "value": "C-2077",
+          "count": 2
+        },
+        {
+          "value": "C-3150",
+          "count": 2
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    },
+    {
+      "name": "SKU",
+      "type": "string",
+      "type_hint": null,
+      "missing": 1,
+      "missing_pct": 11.1,
+      "distinct": 8,
+      "min": null,
+      "max": null,
+      "mean": null,
+      "min_length": 8,
+      "max_length": 10,
+      "top_values": [
+        {
+          "value": "PRD-1025",
+          "count": 1
+        },
+        {
+          "value": "PRD-2210",
+          "count": 1
+        },
+        {
+          "value": "PRD-1O25",
+          "count": 1
+        }
+      ],
+      "untrimmed": 1,
+      "affixes": {}
+    },
+    {
+      "name": "Descripción",
+      "type": "string",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 7,
+      "min": null,
+      "max": null,
+      "mean": null,
+      "min_length": 14,
+      "max_length": 32,
+      "top_values": [
+        {
+          "value": "Taladro percutor 650 W",
+          "count": 2
+        },
+        {
+          "value": "Broca 1/4\" (juego, 5 pzas)",
+          "count": 2
+        },
+        {
+          "value": "Esmeriladora angular 4 1/2\"",
+          "count": 1
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    },
+    {
+      "name": "Cantidad",
+      "type": "int",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 5,
+      "min": 1,
+      "max": 10,
+      "mean": 2.66667,
+      "min_length": 1,
+      "max_length": 2,
+      "top_values": [
+        {
+          "value": "1",
+          "count": 5
+        },
+        {
+          "value": "2",
+          "count": 1
+        },
+        {
+          "value": "4",
+          "count": 1
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    },
+    {
+      "name": "Precio unitario",
+      "type": "float",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 7,
+      "min": 215.5,
+      "max": 3299.0,
+      "mean": 1397.43,
+      "min_length": 6,
+      "max_length": 7,
+      "top_values": [
+        {
+          "value": "1899.00",
+          "count": 2
+        },
+        {
+          "value": "215.50",
+          "count": 2
+        },
+        {
+          "value": "1349.90",
+          "count": 1
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    },
+    {
+      "name": "Almacén",
+      "type": "string",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 4,
+      "min": null,
+      "max": null,
+      "mean": null,
+      "min_length": 3,
+      "max_length": 4,
+      "top_values": [
+        {
+          "value": "MTY",
+          "count": 3
+        },
+        {
+          "value": "GDL",
+          "count": 3
+        },
+        {
+          "value": "CDMX",
+          "count": 2
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    }
+  ],
+  "baseline": null,
+  "checks": [
+    {
+      "check": "allowed_values",
+      "column": "Almacén",
+      "limit": 0,
+      "value": 0,
+      "passed": true,
+      "allowed": [
+        "MTY",
+        "GDL",
+        "CDMX",
+        "QRO"
+      ],
+      "unexpected": {}
+    },
+    {
+      "check": "allowed_values",
+      "column": "SKU",
+      "limit": 0,
+      "value": 3,
+      "passed": false,
+      "allowed": [
+        "PRD-1025",
+        "PRD-2210",
+        "PRD-3301",
+        "PRD-4402",
+        "PRD-5120",
+        "HER,KIT-01",
+        "#PROMO-2026",
+        "PRD-6001"
+      ],
+      "allowed_count": 8,
+      "allowed_file": "tests/corpus/mx_product_master.txt",
+      "unexpected": {
+        "PRD-1O25": 1,
+        "PRD-0987": 1,
+        "prd-2210": 1
+      }
+    }
+  ]
+}

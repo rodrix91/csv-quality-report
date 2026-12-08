@@ -1,0 +1,10 @@
+﻿Pedido,Fecha,Cliente,SKU,Descripción,Cantidad,Precio unitario,Almacén
+OV-24581,2026-12-01,C-1042,PRD-1025,Taladro percutor 650 W,2,1899.00,MTY
+OV-24581,2026-12-01,C-1042,PRD-2210,"Broca 1/4"" (juego, 5 pzas)",4,215.50,MTY
+OV-24582,2026-12-01,C-2077,PRD-1O25,Taladro percutor 650 W,1,1899.00,GDL
+OV-24583,2026-12-02,C-1042, PRD-3301 ,Esmeriladora angular 4 1/2",1,1349.90,CDMX
+OV-24584,2026-12-02,C-3150,PRD-0987,Lijadora orbital (descontinuada),3,899.00,GDL
+OV-24584,2026-12-02,C-3150,"HER,KIT-01",Kit de herramientas 3 piezas,1,2450.00,GDL
+OV-24585,2026-12-03,C-2077,s/d,Flete especial,1,350.00,MTY
+OV-24586,2026-12-03,C-4410,prd-2210,"Broca 1/4"" (juego, 5 pzas)",10,215.50,CDMX
+OV-24587,2026-12-03,C-4410,PRD-4402,Rotomartillo SDS Plus,1,3299.00,QRO

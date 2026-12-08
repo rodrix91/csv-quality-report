@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from datetime import date
 from typing import Any
 
+from .checks import _MAX_LISTED as _MAX_LISTED_ALLOWED  # as many as the message lists
 from .checks import (
     CHECK_ALLOWED_VALUES,
     CHECK_BASELINE_AGE,
@@ -390,6 +391,23 @@ def _required_when_fields(check: CheckResult) -> dict[str, Any]:
     }
 
 
+def _allowed_values_fields(check: CheckResult) -> dict[str, Any]:
+    """JSON fields of an allowed_values check.
+
+    A list read from a file (``--allowed-values-file``) can hold a whole master
+    of codes; the file is the record of it, so the report keeps its path, the
+    number of distinct values and only the first ones, as the message does.
+    """
+    if check.allowed_file is None:
+        return {"allowed": list(check.allowed), "unexpected": dict(check.unexpected)}
+    return {
+        "allowed": list(check.allowed[:_MAX_LISTED_ALLOWED]),
+        "allowed_count": len(check.allowed),
+        "allowed_file": check.allowed_file,
+        "unexpected": dict(check.unexpected),
+    }
+
+
 def _allowed_fields(check: CheckResult) -> dict[str, Any]:
     """JSON fields of a schema_change check with --allow-* options, each only when given."""
     fields: dict[str, Any] = {}
@@ -508,11 +526,7 @@ def render_json(
                 **(_allowed_fields(c) if c.check == CHECK_SCHEMA_CHANGE else {}),
                 **({"generated_at": c.generated_at} if c.check == CHECK_BASELINE_AGE else {}),
                 **({"newest": c.newest} if c.check in (CHECK_MAX_AGE, CHECK_MAX_AHEAD) else {}),
-                **(
-                    {"allowed": list(c.allowed), "unexpected": dict(c.unexpected)}
-                    if c.check == CHECK_ALLOWED_VALUES
-                    else {}
-                ),
+                **(_allowed_values_fields(c) if c.check == CHECK_ALLOWED_VALUES else {}),
                 **(
                     {"pattern": c.pattern, "mismatched": dict(c.mismatched)}
                     if c.check == CHECK_PATTERN
