@@ -74,6 +74,21 @@ def test_the_guard_matches_the_args_guard_of_action_yml() -> None:
     help_line = next(line for line in guard.splitlines() if "--help" in line)
     assert set(help_line.strip().rstrip(")").split(" | ")) == HELP_VERSION
     assert "--ba* | --j*)" in guard
+    assert "--allowed-values-*)" in guard
+
+
+@pytest.mark.parametrize(
+    "token", ["--allowed-values-file", "--allowed-values-f=SKU=/etc/passwd", "--allowed-values-"]
+)
+def test_values_files_are_refused(token: str) -> None:
+    # The CLI would read any path it can open and list its first values (#336).
+    reason = reserved_reason(token)
+    assert reason is not None and "--allowed-values-file is not supported" in reason
+
+
+@pytest.mark.parametrize("token", ["--allowed-values", "--allowed-values=SKU=A-1,A-2"])
+def test_inline_allowed_values_pass(token: str) -> None:
+    assert reserved_reason(token) is None
 
 
 # --- validating and copying a file ---------------------------------------------------
@@ -269,6 +284,11 @@ def test_a_failed_gate_from_the_file_fails_the_action(tmp_path: Path, workspace:
         ("checks/x.opts", "--delimiter ';'\n--help\n", "line 2: --help: help/version"),
         ("checks/x.opts", "--baseline=old.json\n", "line 1: --baseline=old.json"),
         ("checks/x.opts", "--o other.opts\n", "cannot include another one (--o)"),
+        (
+            "checks/x.opts",
+            "--allowed-values-file Estado=/etc/hostname\n",
+            "line 1: --allowed-values-file: --allowed-values-file is not supported",
+        ),
         ("checks/missing.opts", None, "cannot read it: "),
         ("../outside.opts", "--top 3\n", "options-file must stay within GITHUB_WORKSPACE"),
     ],
@@ -297,3 +317,18 @@ def test_args_still_refuse_options_file(tmp_path: Path, workspace: Path) -> None
     )
     assert code == 2
     assert "--options-file is not supported in Action args; use the options-file input" in log
+
+
+@needs_bash
+@pytest.mark.parametrize(
+    ("name", "option"),
+    [("args", "--allowed-values-file"), ("baseline_args", "--allowed-values-fi")],
+)
+def test_args_refuse_values_files(tmp_path: Path, workspace: Path, name: str, option: str) -> None:
+    write(workspace / "checks" / "estados.txt", "Entregado\nEn tránsito\n")
+    inputs = {name: f"{option} Estado=checks/estados.txt"}
+    if name == "baseline_args":
+        inputs["baseline"] = "reports/old.json"  # refused before the baseline is read
+    code, outputs, log = run_action(tmp_path, path="data/envios.csv", **inputs)
+    assert (code, outputs["passed"]) == (2, "false"), log
+    assert "--allowed-values-file is not supported in the Action yet" in log

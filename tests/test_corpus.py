@@ -46,6 +46,13 @@ def test_corpus_case(case: dict[str, Any]) -> None:
 def test_every_corpus_file_is_used() -> None:
     files = {p.name for p in (ROOT / "tests" / "corpus").iterdir() if p.is_file()}
     used = {c["file"] for c in CASES} | {"cases.json", "README.md"}
+    # Files that an option reads, such as the master of --allowed-values-file.
+    used |= {
+        arg.rpartition("tests/corpus/")[2]
+        for c in CASES
+        for arg in c["args"]
+        if "tests/corpus/" in arg
+    }
     assert files <= used, files - used
 
 

@@ -38,6 +38,11 @@ def reserved_reason(token: str) -> str | None:
         return (
             "use the Action baseline/report-path inputs; --baseline and --json-output are reserved"
         )
+    if token.startswith("--allowed-values-"):  # only --allowed-values-file (#336)
+        return (
+            "--allowed-values-file is not supported in the Action yet; use --allowed-values "
+            "or run the standalone CLI"
+        )
     return None
 
 

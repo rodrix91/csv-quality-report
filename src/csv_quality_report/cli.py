@@ -9,6 +9,7 @@ import os
 import re
 import sys
 from collections.abc import Callable, Sequence
+from dataclasses import replace
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -17,6 +18,7 @@ from unicodedata import category
 from . import __version__
 from .checkdigits import SCHEMES, check_scheme
 from .checks import (
+    CHECK_ALLOWED_VALUES,
     COLUMN_TYPES,
     Bound,
     TypeChangeRule,
@@ -65,6 +67,7 @@ from .reader import (
     normalize_encoding,
 )
 from .render import render_json, render_markdown
+from .valuesfile import ValuesFileError, read_values_file
 
 OPTIONS_FILE = "--options-file"
 
@@ -174,6 +177,21 @@ def _column_allowed(text: str) -> tuple[str, tuple[str, ...]]:
         raise argparse.ArgumentTypeError(
             usage + "Moneda=PYG,USD; every value must be non-empty)"
         ) from None
+
+
+def _column_allowed_file(text: str) -> tuple[str, tuple[str, ...], str]:
+    """Parse ``NAME=FILE`` for --allowed-values-file (split at the last ``=``) and read FILE."""
+    name, _, path = text.rpartition("=")
+    if not name or not path:  # no "=" leaves the name empty
+        raise argparse.ArgumentTypeError(
+            f"invalid --allowed-values-file value: {text!r} (use NAME=FILE, such as "
+            "SKU=productos.txt)"
+        )
+    try:
+        return name, read_values_file(path), path
+    except ValuesFileError as exc:
+        # argparse already names the option.
+        raise argparse.ArgumentTypeError(str(exc).removeprefix("--allowed-values-file ")) from None
 
 
 def _column_required(text: str) -> tuple[str, tuple[str, ...]]:
@@ -950,6 +968,15 @@ def build_parser() -> argparse.ArgumentParser:
         "repeatable",
     )
     gates.add_argument(
+        "--allowed-values-file",
+        type=_column_allowed_file,
+        action="append",
+        default=[],
+        metavar="NAME=FILE",
+        help="like --allowed-values, with the values read from FILE, one per line (UTF-8, "
+        "stripped, no comments), such as a master's codes: SKU=productos.txt; repeatable",
+    )
+    gates.add_argument(
         "--consistent-values",
         type=_consistent_name,
         action="append",
@@ -1193,6 +1220,7 @@ def _check_selected(args: argparse.Namespace) -> None:
         ("--max-age", [name for name, _ in args.max_age]),
         ("--max-ahead", [name for name, _ in args.max_ahead]),
         ("--allowed-values", [name for name, _ in args.allowed_values]),
+        ("--allowed-values-file", [name for name, _, _ in args.allowed_values_file]),
         ("--pattern", [name for name, _ in args.pattern]),
         ("--check-digit", [name for name, _ in args.check_digit]),
         ("--require-values", [name for name, _ in args.require_values]),
@@ -1402,6 +1430,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             raise ValueError("--month-names needs --date-order (the order of day, month and year)")
         if args.sum_tolerance is not None and not args.column_sum:
             raise ValueError("--sum-tolerance needs --column-sum (it only applies to those checks)")
+        inline = {name for name, _ in args.allowed_values}
+        for name, _, path in args.allowed_values_file:
+            if name in inline:
+                raise ValueError(
+                    f"column '{name}' has both --allowed-values and --allowed-values-file "
+                    f"'{path}'; give its list one way"
+                )
         if args.na_ignore_case and not args.na:
             raise ValueError("--na-ignore-case needs --na (the missing-value texts to match)")
         if args.utc_offset is not None and not (args.max_age or args.max_ahead):
@@ -1419,6 +1454,11 @@ def main(argv: Sequence[str] | None = None) -> int:
         now = current_time() if needs_clock else None
     except ValueError as exc:
         parser.error(str(exc))
+    # The last list for a name wins; a name has inline lists or files, not both.
+    allowed_values = dict(args.allowed_values) | {
+        name: values for name, values, _ in args.allowed_values_file
+    }
+    allowed_files = {name: path for name, _, path in args.allowed_values_file}
     try:
         # Read the baseline first: a wrong path should not cost a full profile.
         baseline = (
@@ -1442,7 +1482,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             accounting_negatives=args.accounting_negatives,
             columns=args.columns,
             unique_keys=args.unique_key,
-            allowed_values=dict(args.allowed_values),  # the last list for a name wins
+            allowed_values=allowed_values,
             patterns=dict(args.pattern),  # the last pattern for a name wins
             check_digits=dict(args.check_digit),  # the last scheme for a name wins
             required_values=dict(args.require_values),  # the last list for a name wins
@@ -1471,7 +1511,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         max_missing=args.max_missing,
         max_duplicates=args.max_duplicates,
         min_rows=args.min_rows,
-        allowed_values=dict(args.allowed_values),
+        allowed_values=allowed_values,
         patterns=dict(args.pattern),
         check_digits=dict(args.check_digit),
         required_values=dict(args.require_values),
@@ -1497,6 +1537,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         now=now,
         utc_offset=args.utc_offset,
     )
+    checks = [
+        replace(check, allowed_file=allowed_files[check.column])
+        if check.check == CHECK_ALLOWED_VALUES and check.column in allowed_files
+        else check
+        for check in checks
+    ]
     comparison = None if baseline is None else compare_reports(baseline, report)
     if comparison is not None:
         if args.fail_on_schema_change:

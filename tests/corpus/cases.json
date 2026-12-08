@@ -495,5 +495,12 @@
     "args": ["--encoding", "cp1252", "--delimiter", "auto", "--decimal-comma", "--thousands", ".", "--date-order", "dmy", "--na", "s/d", "--column-sum", "Subtotal=Importe total,-ICE,-Exentas", "--column-sum", "Importe base=Subtotal,-Descuentos", "--sum-tolerance", "0,01"],
     "exit_code": 8,
     "about": "A Bolivian shop's sales book export (cp1252, CRLF, ';', decimal comma, dot thousands, day-first dates) whose subtotal is the invoice total minus ICE and exempt sales and whose tax base is the subtotal minus discounts. Every amount is a valid number within any range, so only a row-level sum catches that invoice 1004 has a subtotal of 1.245,00 for a total of 1.254,00 (two digits swapped). The empty and s/d discounts count as 0; the one-cent difference of invoice 1007 (999,99 - 10,00 against 990,00, each column rounded on its own) is within --sum-tolerance 0,01; the hand-typed 'ver nota' discount of invoice 1009 cannot be added and fails too."
+  },
+  {
+    "name": "mx_order_lines_master",
+    "file": "mx_order_lines.csv",
+    "args": ["--delimiter", "auto", "--na", "s/d", "--allowed-values-file", "SKU=tests/corpus/mx_product_master.txt", "--allowed-values", "Almacén=MTY,GDL,CDMX,QRO"],
+    "exit_code": 8,
+    "about": "Order lines of a Mexican tools distributor (Excel CSV UTF-8: BOM, CRLF, ',', ISO dates, quoted descriptions with commas and inch marks) checked against the product master that the ERP exports next to it, one SKU per line (BOM, CRLF, a blank line, a padded and a repeated code, a code with a comma and one starting with '#', which are values, not comments). A SKU typed with the letter O for a zero (PRD-1O25), one of a product discontinued in the master (PRD-0987) and a lowercase prd-2210 keep a valid format and fail; the padded PRD-3301 is stripped and the HER,KIT-01 kit, which an inline list could not hold, passes; the s/d freight line is missing and not checked. The inline warehouse list passes next to it."
   }
 ]
