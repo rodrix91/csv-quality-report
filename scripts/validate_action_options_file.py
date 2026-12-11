@@ -40,8 +40,8 @@ def reserved_reason(token: str) -> str | None:
         )
     if token.startswith("--allowed-values-"):  # only --allowed-values-file (#336)
         return (
-            "--allowed-values-file is not supported in the Action yet; use --allowed-values "
-            "or run the standalone CLI"
+            "--allowed-values-file is not supported in options-file; "
+            "use the allowed-values-files input"
         )
     return None
 

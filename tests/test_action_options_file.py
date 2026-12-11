@@ -1,4 +1,4 @@
-"""The GitHub Action's ``options-file`` input (issue #325)."""
+"""The GitHub Action's ``options-file`` (issue #325) and ``allowed-values-files`` (#339) inputs."""
 
 from __future__ import annotations
 
@@ -18,6 +18,8 @@ from scripts.validate_action_options_file import (
     validate_options_file,
 )
 from scripts.validate_action_read_path import validate_read_path
+from scripts.validate_action_values_files import main as values_main
+from scripts.validate_action_values_files import validate_values_files
 
 ROOT = Path(__file__).resolve().parent.parent
 ACTION = (ROOT / "action.yml").read_text(encoding="utf-8")
@@ -174,7 +176,7 @@ def test_read_path_validator_knows_the_options_file_kind(tmp_path: Path) -> None
         validate_read_path("../checks.opts", str(tmp_path), "options-file")
     with pytest.raises(ValueError, match="^options-file must be relative"):
         validate_read_path(str(tmp_path / "checks.opts"), str(tmp_path), "options-file")
-    with pytest.raises(ValueError, match="path, baseline or options-file"):
+    with pytest.raises(ValueError, match="path, baseline, options-file or allowed-values-files"):
         validate_read_path("checks.opts", str(tmp_path), "other")
 
 
@@ -201,10 +203,18 @@ def run_action(tmp_path: Path, **inputs: str) -> tuple[int, dict[str, str], str]
         "GITHUB_STEP_SUMMARY": str(tmp_path / "summary"),
         "GITHUB_ACTION": "check",
         "RUNNER_TEMP": str(temp),
-        "INPUT_SUMMARY": "false",
+        "INPUT_SUMMARY": inputs.get("summary", "false"),
         "INPUT_IF_BASELINE_MISSING": "fail",
     }
-    for name in ("path", "args", "options-file", "report-path", "baseline", "baseline-args"):
+    for name in (
+        "path",
+        "args",
+        "options-file",
+        "allowed-values-files",
+        "report-path",
+        "baseline",
+        "baseline-args",
+    ):
         env["INPUT_" + name.upper().replace("-", "_")] = inputs.get(name.replace("-", "_"), "")
     result = subprocess.run(
         ["bash", "-e", "-c", script],
@@ -331,4 +341,218 @@ def test_args_refuse_values_files(tmp_path: Path, workspace: Path, name: str, op
         inputs["baseline"] = "reports/old.json"  # refused before the baseline is read
     code, outputs, log = run_action(tmp_path, path="data/envios.csv", **inputs)
     assert (code, outputs["passed"]) == (2, "false"), log
-    assert "--allowed-values-file is not supported in the Action yet" in log
+    assert (
+        "--allowed-values-file is not supported in Action args; use the allowed-values-files input"
+        in log
+    )
+
+
+# --- the allowed-values-files input (#339) -------------------------------------------
+
+ORDERS = (
+    "Pedido;Código producto;Almacén\n"
+    "P-1;PRD-1025;CDMX-01\n"
+    "P-2;PRD-1O25;CDMX-01\n"
+    "P-3;PRD-2210;GDL-02\n"
+    "P-4;;GDL-02\n"
+)
+MASTER = "\ufeffPRD-1025\r\nPRD-2210\r\n\r\n  PRD-3301  \r\nPRD-1025\r\n"
+
+
+@pytest.fixture
+def orders(tmp_path: Path) -> Path:
+    workspace = tmp_path / "workspace"
+    write(workspace / "data" / "pedidos.csv", ORDERS)
+    write(workspace / "maestros" / "productos.txt", MASTER)
+    write(workspace / "maestros" / "almacenes.txt", "CDMX-01\nGDL-02\n")
+    return workspace
+
+
+def test_values_files_are_checked_and_copied(
+    tmp_path: Path, orders: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.chdir(orders)
+    specs = validate_values_files(
+        "\n  Código producto = maestros/productos.txt\r\n \t \nAlmacén=maestros/almacenes.txt\n",
+        str(orders),
+        str(tmp_path / "copies"),
+    )
+    first = tmp_path / "copies" / "1" / "productos.txt"
+    second = tmp_path / "copies" / "2" / "almacenes.txt"
+    assert specs == [f"Código producto={first}", f"Almacén={second}"]
+    # The values that were checked: stripped, without blank lines and repeats.
+    assert first.read_bytes() == b"PRD-1025\nPRD-2210\nPRD-3301\n"
+    assert second.read_text(encoding="utf-8") == "CDMX-01\nGDL-02\n"
+
+
+def test_names_may_hold_equals_signs(
+    tmp_path: Path, orders: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # Split at the last '=', like --allowed-values-file.
+    monkeypatch.chdir(orders)
+    copy = tmp_path / "c" / "1" / "almacenes.txt"
+    assert validate_values_files(
+        "Ref=Almacén=maestros/almacenes.txt", str(orders), str(tmp_path / "c")
+    ) == [f"Ref=Almacén={copy}"]
+
+
+def test_a_copy_folder_with_an_equals_sign_is_refused(
+    tmp_path: Path, orders: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    # The CLI would split NAME=COPY at the copy's '=' and read another file.
+    monkeypatch.chdir(orders)
+    with pytest.raises(ValueError, match="line 1: the copy folder '.*a=b' contains '='"):
+        validate_values_files("SKU=maestros/productos.txt", str(orders), str(tmp_path / "a=b"))
+    assert not (tmp_path / "a=b").exists()
+
+
+@pytest.mark.parametrize(
+    ("raw", "message"),
+    [
+        ("Código producto", "line 1: 'Código producto': use NAME=FILE"),
+        ("\n=maestros/productos.txt", "line 2: '=maestros/productos.txt': use NAME=FILE"),
+        ("SKU=", "line 1: 'SKU=': use NAME=FILE"),
+        ("SKU=maestros/productos.txt\nSKU\x1b=x.txt", "line 2: control character U+001B"),
+        ("SKU=../secret.txt", "line 1: allowed-values-files must stay within GITHUB_WORKSPACE"),
+        # An absolute path on every platform ("/etc/hostname" is relative on Windows).
+        ("SKU={secret}", "line 1: allowed-values-files must be relative to GITHUB_WORKSPACE"),
+        ("SKU=-", "line 1: allowed-values-files must name a file inside GITHUB_WORKSPACE"),
+        ("SKU=maestros", "line 1: allowed-values-files must name a regular file"),
+        (
+            "SKU=maestros/missing.txt",
+            "line 1: --allowed-values-file 'maestros/missing.txt': cannot read it: ",
+        ),
+        ("SKU=maestros/empty.txt", "line 1: --allowed-values-file 'maestros/empty.txt': no values"),
+        ("SKU=maestros/latin1.txt", "line 1: --allowed-values-file 'maestros/latin1.txt': line 2:"),
+        ("SKU=maestros/hard.txt", "line 1: allowed-values-files must not be a hard-linked file"),
+        ("SKU=maestros/outside.txt", "line 1: allowed-values-files must stay within"),
+    ],
+)
+def test_bad_lines_are_refused_with_their_line(
+    tmp_path: Path, orders: Path, monkeypatch: pytest.MonkeyPatch, raw: str, message: str
+) -> None:
+    write(orders / "maestros" / "empty.txt", "\n  \n")
+    write(orders / "maestros" / "latin1.txt", "PRD-1\nAlmac\xe9n\n".encode("latin-1"))
+    write(tmp_path / "secret.txt", "TOKEN\n")
+    os.link(orders / "maestros" / "almacenes.txt", orders / "maestros" / "hard.txt")
+    (orders / "maestros" / "outside.txt").symlink_to(tmp_path / "secret.txt")
+    monkeypatch.chdir(orders)
+    copies = tmp_path / "copies"
+    raw = raw.replace("{secret}", str(tmp_path / "secret.txt"))
+    with pytest.raises(ValueError, match="^allowed-values-files ") as excinfo:
+        validate_values_files(raw, str(orders), str(copies))
+    assert message in str(excinfo.value)
+    # Nothing is copied for the line that failed.
+    assert sorted(p.name for p in copies.rglob("*.txt")) == (
+        ["productos.txt"] if raw.startswith("SKU=maestros/productos.txt\n") else []
+    )
+
+
+def test_values_main(
+    tmp_path: Path,
+    orders: Path,
+    capsys: pytest.CaptureFixture[str],
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.chdir(orders)
+    listing = tmp_path / "values.list"
+    argv = ["v", str(orders), str(tmp_path / "copies"), str(listing)]
+    monkeypatch.setattr(sys, "argv", argv)
+    monkeypatch.setenv("INPUT_ALLOWED_VALUES_FILES", "Código producto=maestros/productos.txt\n")
+    assert values_main() == 0
+    copy = tmp_path / "copies" / "1" / "productos.txt"
+    assert listing.read_text(encoding="utf-8") == f"Código producto={copy}\n"
+    monkeypatch.setenv("INPUT_ALLOWED_VALUES_FILES", "SKU=../x.txt")
+    assert values_main() == 2
+    monkeypatch.setattr(sys, "argv", [*argv[:3], str(tmp_path / "no" / "dir" / "values.list")])
+    monkeypatch.setenv("INPUT_ALLOWED_VALUES_FILES", "")
+    assert values_main() == 2
+    monkeypatch.setattr(sys, "argv", ["v"])
+    assert values_main() == 2
+    err = capsys.readouterr().err.splitlines()
+    assert (
+        err[0]
+        == "allowed-values-files line 1: allowed-values-files must stay within GITHUB_WORKSPACE"
+    )
+    assert "No such file or directory" in err[1]
+    assert err[2].startswith("usage: ")
+
+
+@needs_bash
+def test_action_fails_an_unknown_code_against_the_master(tmp_path: Path, orders: Path) -> None:
+    # A master of 15 codes: the summary lists the first 10, as the CLI does.
+    many = [f"PRD-{n:04d}" for n in range(1, 13)] + ["PRD-1025", "PRD-2210", "PRD-3301"]
+    write(orders / "maestros" / "productos.txt", "\n".join(many) + "\n")
+    code, outputs, log = run_action(
+        tmp_path,
+        path="data/pedidos.csv",
+        args="--delimiter ;",
+        allowed_values_files=(
+            "Código producto=maestros/productos.txt\nAlmacén=maestros/almacenes.txt"
+        ),
+        report_path="reports/pedidos.json",
+        summary="true",
+    )
+    assert (code, outputs["passed"]) == (8, "false"), log
+    report = json.loads((orders / "reports" / "pedidos.json").read_text(encoding="utf-8"))
+    product, warehouse = report["checks"]
+    assert (product["column"], product["passed"], product["allowed_count"]) == (
+        "Código producto",
+        False,
+        15,
+    )
+    assert product["allowed"] == many[:10]
+    # The CLI read the copy, under the runner's temporary directory.
+    copy = tmp_path / "runner-temp" / "csv-quality-report-check" / "values" / "1" / "productos.txt"
+    assert product["allowed_file"] == str(copy)
+    assert copy.read_text(encoding="utf-8") == "\n".join(many) + "\n"
+    assert (warehouse["column"], warehouse["passed"]) == ("Almacén", True)
+    summary = (tmp_path / "summary").read_text(encoding="utf-8")
+    assert '"PRD-1O25" in 1 cell' in summary
+    assert "PRD-0010" in summary
+    assert "PRD-0011" not in summary
+    assert "PRD-3301" not in summary
+
+
+@needs_bash
+def test_action_without_values_files_is_unchanged(tmp_path: Path, orders: Path) -> None:
+    code, outputs, log = run_action(
+        tmp_path,
+        path="data/pedidos.csv",
+        args="--delimiter ;",
+        allowed_values_files="\n  \n",
+        report_path="reports/plain.json",
+    )
+    assert (code, outputs["passed"]) == (0, "true"), log
+    assert not (tmp_path / "runner-temp" / "csv-quality-report-check" / "values").exists()
+
+
+@needs_bash
+@pytest.mark.parametrize(
+    ("line", "message"),
+    [
+        ("Código producto=../secret.txt", "must stay within GITHUB_WORKSPACE"),
+        ("Código producto=maestros/link.txt", "must stay within GITHUB_WORKSPACE"),
+        ("Código producto=maestros/hard.txt", "must not be a hard-linked file"),
+        ("Código producto=maestros/missing.txt", "cannot read it: "),
+        ("Código producto=/etc/hostname", "must be relative to GITHUB_WORKSPACE"),
+        ("maestros/productos.txt", "use NAME=FILE"),
+    ],
+)
+def test_action_refuses_bad_values_files_before_any_report(
+    tmp_path: Path, orders: Path, line: str, message: str
+) -> None:
+    write(tmp_path / "secret.txt", "PRD-1O25\n")
+    (orders / "maestros" / "link.txt").symlink_to(tmp_path / "secret.txt")
+    os.link(tmp_path / "secret.txt", orders / "maestros" / "hard.txt")
+    code, outputs, log = run_action(
+        tmp_path,
+        path="data/pedidos.csv",
+        args="--delimiter ;",
+        allowed_values_files=f"Almacén=maestros/almacenes.txt\n{line}\n",
+        report_path="reports/bad.json",
+    )
+    assert (code, outputs["passed"], outputs["report-json"]) == (2, "false", ""), log
+    assert "::error::allowed-values-files line 2: " in log
+    assert message in log
+    assert not (orders / "reports").exists()
