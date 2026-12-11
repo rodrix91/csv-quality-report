@@ -414,7 +414,8 @@ def test_a_copy_folder_with_an_equals_sign_is_refused(
         ("SKU=", "line 1: 'SKU=': use NAME=FILE"),
         ("SKU=maestros/productos.txt\nSKU\x1b=x.txt", "line 2: control character U+001B"),
         ("SKU=../secret.txt", "line 1: allowed-values-files must stay within GITHUB_WORKSPACE"),
-        ("SKU=/etc/hostname", "line 1: allowed-values-files must be relative to GITHUB_WORKSPACE"),
+        # An absolute path on every platform ("/etc/hostname" is relative on Windows).
+        ("SKU={secret}", "line 1: allowed-values-files must be relative to GITHUB_WORKSPACE"),
         ("SKU=-", "line 1: allowed-values-files must name a file inside GITHUB_WORKSPACE"),
         ("SKU=maestros", "line 1: allowed-values-files must name a regular file"),
         (
@@ -437,6 +438,7 @@ def test_bad_lines_are_refused_with_their_line(
     (orders / "maestros" / "outside.txt").symlink_to(tmp_path / "secret.txt")
     monkeypatch.chdir(orders)
     copies = tmp_path / "copies"
+    raw = raw.replace("{secret}", str(tmp_path / "secret.txt"))
     with pytest.raises(ValueError, match="^allowed-values-files ") as excinfo:
         validate_values_files(raw, str(orders), str(copies))
     assert message in str(excinfo.value)
