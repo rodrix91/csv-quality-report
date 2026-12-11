@@ -1,4 +1,7 @@
-"""Validate workspace boundaries for GitHub Action input, baseline and options-file paths."""
+"""Validate workspace boundaries for the GitHub Action's read paths.
+
+The input CSV (path), the baseline, the options file and the values files.
+"""
 
 from __future__ import annotations
 
@@ -8,8 +11,8 @@ from pathlib import Path
 
 def validate_read_path(raw: str, workspace_raw: str, label: str) -> None:
     """Reject filesystem reads outside the caller's workflow workspace."""
-    if label not in {"path", "baseline", "options-file"}:
-        raise ValueError("path kind must be path, baseline or options-file")
+    if label not in {"path", "baseline", "options-file", "allowed-values-files"}:
+        raise ValueError("path kind must be path, baseline, options-file or allowed-values-files")
     if not raw:
         raise ValueError(f"{label} must not be empty")
     if raw == "-":
@@ -53,7 +56,8 @@ def validate_read_path(raw: str, workspace_raw: str, label: str) -> None:
 def main() -> int:
     if len(sys.argv) != 4:
         print(
-            "usage: validate_action_read_path.py PATH WORKSPACE path|baseline|options-file",
+            "usage: validate_action_read_path.py PATH WORKSPACE "
+            "path|baseline|options-file|allowed-values-files",
             file=sys.stderr,
         )
         return 2

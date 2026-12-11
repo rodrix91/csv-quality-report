@@ -25,6 +25,17 @@ inputs:
       --help, --version or another --options-file.
     required: false
     default: ""
+  allowed-values-files:
+    description: >-
+      Masters for --allowed-values-file, one NAME=FILE per line (split at the
+      last "="), with FILE relative to the workspace, for example
+      "Código producto=maestros/productos.txt": every non-missing cell of
+      column NAME must be one of the values of FILE, one per line. The paths
+      get the checks of path. This input is the only way to pass a values
+      file to the Action: --allowed-values-file is refused in args,
+      baseline-args and options-file.
+    required: false
+    default: ""
   python-version:
     description: Python version used to run the tool (3.11 or newer).
     required: false
@@ -99,6 +110,7 @@ runs:
         INPUT_PATH: ${{ inputs.path }}
         INPUT_ARGS: ${{ inputs.args }}
         INPUT_OPTIONS_FILE: ${{ inputs.options-file }}
+        INPUT_ALLOWED_VALUES_FILES: ${{ inputs.allowed-values-files }}
         INPUT_SUMMARY: ${{ inputs.summary }}
         INPUT_REPORT_PATH: ${{ inputs.report-path }}
         INPUT_BASELINE: ${{ inputs.baseline }}
@@ -217,10 +229,11 @@ runs:
               finish 2 "" false
               ;;
             # A values file is read from any path the CLI can open, and its first
-            # values reach the report (#336); the Action does not check that path yet.
+            # values reach the report (#336); only the allowed-values-files input
+            # checks that path (#339).
             # Only --allowed-values-file starts with --allowed-values-.
             --allowed-values-*)
-              annotate error "--allowed-values-file is not supported in the Action yet; use --allowed-values or run the standalone CLI"
+              annotate error "--allowed-values-file is not supported in Action args; use the allowed-values-files input"
               finish 2 "" false
               ;;
           esac
@@ -258,6 +271,24 @@ runs:
           fi
           options=(--options-file "$options_copy")
         fi
+
+        # Check each values file like path and run the CLI on a copy of the
+        # values that were checked (#339). The list holds one NAME=COPY per line.
+        values_files=()
+        if [ -n "${INPUT_ALLOWED_VALUES_FILES//[[:space:]]/}" ]; then
+          values_list="$report_dir/values-files.list"
+          set +e
+          values_error=$(python "$ACTION_PATH/scripts/validate_action_values_files.py" "$GITHUB_WORKSPACE" "$report_dir/values" "$values_list" 2>&1)
+          values_code=$?
+          set -e
+          if [ "$values_code" -ne 0 ]; then
+            annotate error "$values_error"
+            finish 2 "" false
+          fi
+          while IFS= read -r spec; do
+            values_files+=(--allowed-values-file "$spec")
+          done < "$values_list"
+        fi
         markdown="$report_dir/report.md"
         if [ -n "$INPUT_REPORT_PATH" ]; then
           # The user's file is never removed here: it may be a report a later
@@ -290,7 +321,7 @@ runs:
         fi
 
         set +e
-        python -m csv_quality_report "$INPUT_PATH" "${options[@]}" "${extra[@]}" "${compare[@]}" --json-output "$json" > "$markdown"
+        python -m csv_quality_report "$INPUT_PATH" "${options[@]}" "${values_files[@]}" "${extra[@]}" "${compare[@]}" --json-output "$json" > "$markdown"
         code=$?
         set -e
 

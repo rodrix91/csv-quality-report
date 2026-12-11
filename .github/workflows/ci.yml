@@ -351,6 +351,36 @@ jobs:
           report-path: reports/options-file-reserved.json
           summary: "false"
 
+      - name: Make order lines and a product master
+        run: |
+          mkdir -p ci-values
+          printf '%s\n' 'Pedido;Código producto' 'P-1;PRD-1025' 'P-2;PRD-1O25' 'P-3;PRD-2210' > ci-values/pedidos.csv
+          printf '%s\n' 'PRD-1025' 'PRD-2210' 'PRD-3301' > ci-values/productos.txt
+
+      - name: Action checks a code column against a master from allowed-values-files
+        id: values-files
+        continue-on-error: true
+        uses: ./
+        with:
+          path: ci-values/pedidos.csv
+          args: --delimiter ;
+          allowed-values-files: |
+            Código producto=ci-values/productos.txt
+          report-path: reports/values-files.json
+          summary: "false"
+
+      - name: Action refuses a values file outside the workspace
+        id: values-files-outside
+        continue-on-error: true
+        uses: ./
+        with:
+          path: ci-values/pedidos.csv
+          args: --delimiter ;
+          allowed-values-files: |
+            Código producto=../outside.txt
+          report-path: reports/values-files-outside.json
+          summary: "false"
+
       - name: Check the action's outputs
         env:
           INPUT_ABSOLUTE_CODE: ${{ steps.input-absolute.outputs.exit-code }}
@@ -404,8 +434,23 @@ jobs:
           OPTIONS_RESERVED_CODE: ${{ steps.options-file-reserved.outputs.exit-code }}
           OPTIONS_RESERVED_JSON: ${{ steps.options-file-reserved.outputs.report-json }}
           OPTIONS_RESERVED_OUTCOME: ${{ steps.options-file-reserved.outcome }}
+          VALUES_FILES_CODE: ${{ steps.values-files.outputs.exit-code }}
+          VALUES_FILES_JSON: ${{ steps.values-files.outputs.report-json }}
+          VALUES_FILES_OUTCOME: ${{ steps.values-files.outcome }}
+          VALUES_OUTSIDE_CODE: ${{ steps.values-files-outside.outputs.exit-code }}
+          VALUES_OUTSIDE_JSON: ${{ steps.values-files-outside.outputs.report-json }}
+          VALUES_OUTSIDE_OUTCOME: ${{ steps.values-files-outside.outcome }}
         run: |
           set -x
+          test "$VALUES_FILES_CODE" = 8
+          test "$VALUES_FILES_JSON" = reports/values-files.json
+          test "$VALUES_FILES_OUTCOME" = failure
+          grep -Fq '"allowed_count": 3' reports/values-files.json
+          grep -Fq '"PRD-1O25"' reports/values-files.json
+          test "$VALUES_OUTSIDE_CODE" = 2
+          test -z "$VALUES_OUTSIDE_JSON"
+          test "$VALUES_OUTSIDE_OUTCOME" = failure
+          test ! -e reports/values-files-outside.json
           test "$OPTIONS_FILE_CODE" = 0
           test "$OPTIONS_FILE_JSON" = reports/options-file.json
           grep -Fq '"column": "Nro de guía"' reports/options-file.json
