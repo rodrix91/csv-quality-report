@@ -13,7 +13,7 @@ from datetime import date, datetime, timedelta
 from decimal import MAX_EMAX, MAX_PREC, MIN_EMIN, Context, Decimal, InvalidOperation, localcontext
 from itertools import compress, islice, repeat
 from operator import itemgetter
-from typing import Any
+from typing import Any, cast
 from unicodedata import category, combining, normalize
 
 from .checkdigits import check_scheme, validator
@@ -566,6 +566,65 @@ def has_lost_zeros(value: str, width: int) -> bool:
     return isinstance(value, str) and 0 < len(value) < width and _ASCII_DIGITS.issuperset(value)
 
 
+@dataclass(frozen=True)
+class DecimalsProfile:
+    """Which numbers of a column have more decimal places than it allows (``--max-decimals``).
+
+    Amounts, prices and quantities have a fixed number of decimal places
+    (cents, grams), but a script that computes them in binary floating point
+    writes ``3.3000000000000003`` for ``1.1 * 3``, and a computed column saved
+    without rounding writes ``1395.0528`` in a column of cents. ``places`` is
+    the most decimal places a value may need. Values are checked as the
+    report counts them (stripped of surrounding whitespace) and read with the
+    reading rules (decimal comma, thousands separator, number affixes and
+    accounting negatives), as ``--column-sum`` reads them; values that are
+    not numbers and missing cells are not checked. A value counts when it
+    needs more than ``places`` decimal places (``decimal_places``: trailing
+    zeros do not count and an exponent is applied). ``cells`` is the exact
+    number of such cells; ``examples`` are the most frequent of those values
+    as written, up to ``top_n``, with their cells (first seen on ties).
+    """
+
+    column: str
+    places: int
+    cells: int
+    examples: tuple[tuple[str, int], ...] = ()
+
+
+# The most decimal places --max-decimals accepts as a limit.
+MAX_DECIMAL_PLACES = 64
+
+
+def check_places(places: int) -> int:
+    """Validate the limit of ``--max-decimals``: a whole number from 0 to 64.
+
+    Returns ``places``; raises ``ValueError`` for anything else, including
+    ``bool`` values and numbers that are not ``int``.
+    """
+    if isinstance(places, bool) or not isinstance(places, int):
+        raise ValueError(f"the decimal places must be a whole number, got {places!r}")
+    if not 0 <= places <= MAX_DECIMAL_PLACES:
+        raise ValueError(f"the decimal places must be from 0 to {MAX_DECIMAL_PLACES}, got {places}")
+    return places
+
+
+def decimal_places(number: Decimal) -> int:
+    """The decimal places a finite ``number`` needs to be written exactly.
+
+    Trailing zeros do not count and an exponent is applied: ``12.50`` needs
+    1, ``1200`` and ``1.2E+3`` need 0, and ``1.5E-3`` needs 4. ``ValueError``
+    for an infinity or a NaN, and ``TypeError`` for anything but a
+    ``Decimal``.
+    """
+    if not isinstance(number, Decimal):
+        raise TypeError(f"decimal_places needs a Decimal, not {type(number).__name__}")
+    if not number.is_finite():
+        raise ValueError(f"{number} has no decimal places")
+    # Normalized in the exact context, so no digit is rounded away.
+    exponent = cast(int, number.normalize(_EXACT).as_tuple().exponent)  # finite: an int
+    return max(0, -exponent)
+
+
 # The first characters that make a spreadsheet read a cell as a formula
 # (OWASP's list, without the tab and carriage return that stripping removes).
 _FORMULA_FIRST = frozenset("=+-@")
@@ -831,6 +890,7 @@ class Report:
     # --forbid-lost-zeros: one per profiled column
     lost_zeros: tuple[LostZerosProfile, ...] = ()
     sums: tuple[SumProfile, ...] = ()  # --column-sum: one per sum whose columns all exist
+    decimals: tuple[DecimalsProfile, ...] = ()  # --max-decimals: one per profiled column
 
 
 def _untrimmed_names(header: list[str]) -> tuple[str, ...]:
@@ -1682,6 +1742,7 @@ class _Profiled:
     conditionals: tuple[ConditionalProfile, ...] = ()
     lost_zeros: tuple[LostZerosProfile, ...] = ()
     sums: tuple[SumProfile, ...] = ()
+    decimals: tuple[DecimalsProfile, ...] = ()
 
 
 def _columns(
@@ -1763,6 +1824,7 @@ def profile_rows(
     forbid_lost_zeros: Mapping[str, int] | None = None,
     column_sums: Iterable[tuple[str, Iterable[str], Iterable[str]]] = (),
     sum_tolerance: str | int | Decimal = 0,
+    max_decimals: Mapping[str, int] | None = None,
 ) -> _Profiled:
     """Profile ``rows`` in a single pass; each row must have ``len(header)`` cells.
 
@@ -1881,6 +1943,12 @@ def profile_rows(
     ``columns``. A sum with an unknown name is skipped (``evaluate`` reports
     it); an invalid sum or tolerance raises ``ValueError`` before any row is
     read. Without sums the pass does no extra work.
+
+    ``max_decimals`` maps column names to the most decimal places their
+    numbers may need (0 to 64, see ``DecimalsProfile``). The limits are
+    validated before any row is read; the distinct values are read once,
+    after the pass, with the reading rules; a name that is not profiled is
+    skipped.
     """
     _validate_top_n(top_n)
     # Materialize one-shot iterables before validation and missing-cell accounting.
@@ -1910,6 +1978,7 @@ def profile_rows(
     formulas = set(forbid_formula)
     padded = set(forbid_untrimmed)
     widths = {name: code_width(width) for name, width in (forbid_lost_zeros or {}).items()}
+    limits = {name: check_places(places) for name, places in (max_decimals or {}).items()}
     selected = _selection(header, columns)
     accumulators = [
         _ColumnAccumulator(name)
@@ -1987,6 +2056,11 @@ def profile_rows(
             _lost_zeros(acc, widths[acc.name], top_n) for acc in accumulators if acc.name in widths
         ),
         sums=sum_checks.finish(total),
+        decimals=tuple(
+            _decimals(acc, limits[acc.name], rules, top_n)
+            for acc in accumulators
+            if acc.name in limits
+        ),
     )
 
 
@@ -2129,6 +2203,30 @@ def _lost_zeros(acc: _ColumnAccumulator, width: int, top_n: int) -> LostZerosPro
     return LostZerosProfile(column=acc.name, width=width, cells=cells, examples=examples)
 
 
+def _decimals(acc: _ColumnAccumulator, places: int, rules: _Rules, top_n: int) -> DecimalsProfile:
+    """The cells of ``acc`` (stripped, without missing ones) with more than ``places`` decimals."""
+    values = list(acc.counts)
+    plain = _plain_values(values, rules)
+    mark = "," if rules.decimal_comma else "."
+    number = _SUM_NUMBER_RE["," if rules.decimal_comma else r"\."].match
+    excess = set()
+    for value, text in zip(values, plain, strict=True):
+        match = number(text)
+        if match is None:
+            continue  # not a number: --require-type's business
+        if match[2] is None:
+            # Without an exponent, the places are the written decimals
+            # without trailing zeros (decimal_places would say the same,
+            # about three times slower).
+            needed = len(text.partition(mark)[2].rstrip("0"))
+        else:
+            needed = decimal_places(Decimal(text.replace(mark, ".")))
+        if needed > places:
+            excess.add(value)
+    cells, examples = _outside(acc.counts, lambda value: value not in excess, top_n)
+    return DecimalsProfile(column=acc.name, places=places, cells=cells, examples=examples)
+
+
 def _untrimmed(acc: _ColumnAccumulator, top_n: int) -> UntrimmedProfile:
     """The non-missing cells of ``acc`` with surrounding whitespace, as read."""
     # strip_counts(keep_padded=True) kept exactly the cells it counted as
@@ -2223,6 +2321,7 @@ def _report(
         conditionals=result.conditionals,
         lost_zeros=result.lost_zeros,
         sums=result.sums,
+        decimals=result.decimals,
     )
 
 
@@ -2255,6 +2354,7 @@ def build_report(
     forbid_lost_zeros: Mapping[str, int] | None = None,
     column_sums: Iterable[tuple[str, Iterable[str], Iterable[str]]] = (),
     sum_tolerance: str | int | Decimal = 0,
+    max_decimals: Mapping[str, int] | None = None,
 ) -> Report:
     """Profile every column of an in-memory ``table``.
 
@@ -2299,9 +2399,12 @@ def build_report(
     ``forbid_lost_zeros`` maps code columns to their number of digits,
     such as ``{"Código DANE": 5}``: a value of fewer digits, such as
     ``5001`` for ``05001``, lost its leading zeros (``Report.lost_zeros``);
-    and ``column_sums`` are ``(total, add, subtract)`` triples such as
+    ``column_sums`` are ``(total, add, subtract)`` triples such as
     ``("Total", ["Subtotal", "IVA"], [])``: each row's total must be the sum
-    of its parts, within ``sum_tolerance`` (``Report.sums``).
+    of its parts, within ``sum_tolerance`` (``Report.sums``); and
+    ``max_decimals`` maps number columns to the most decimal places their
+    values may need, such as ``{"Importe": 2}``: ``3.3000000000000003`` or
+    ``1395.0528`` needs more (``Report.decimals``).
     """
     _validate_top_n(top_n)
     tokens = tuple(na_tokens)
@@ -2335,6 +2438,7 @@ def build_report(
         forbid_lost_zeros=forbid_lost_zeros,
         column_sums=column_sums,
         sum_tolerance=sum_tolerance,
+        max_decimals=max_decimals,
     )
     return _report(
         result,
@@ -2388,6 +2492,7 @@ def profile_file(
     forbid_lost_zeros: Mapping[str, int] | None = None,
     column_sums: Iterable[tuple[str, Iterable[str], Iterable[str]]] = (),
     sum_tolerance: str | int | Decimal = 0,
+    max_decimals: Mapping[str, int] | None = None,
 ) -> Report:
     """Stream ``path`` and profile it without loading the whole file into memory.
 
@@ -2403,7 +2508,8 @@ def profile_file(
     ``column_orders``, ``consistent_values``, ``forbid_scientific``,
     ``forbid_mojibake``, ``forbid_date_serial``, ``forbid_formula``,
     ``forbid_untrimmed``, ``required_when``, ``forbid_lost_zeros``,
-    ``column_sums`` and ``sum_tolerance`` are as in ``build_report``.
+    ``column_sums``, ``sum_tolerance`` and ``max_decimals`` are as in
+    ``build_report``.
     """
     _validate_top_n(top_n)
     tokens = tuple(na_tokens)
@@ -2447,6 +2553,7 @@ def profile_file(
             forbid_lost_zeros=forbid_lost_zeros,
             column_sums=column_sums,
             sum_tolerance=sum_tolerance,
+            max_decimals=max_decimals,
         )
         return _report(
             result,
