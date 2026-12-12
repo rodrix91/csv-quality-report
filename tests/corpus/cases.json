@@ -502,5 +502,12 @@
     "args": ["--delimiter", "auto", "--na", "s/d", "--allowed-values-file", "SKU=tests/corpus/mx_product_master.txt", "--allowed-values", "Almacén=MTY,GDL,CDMX,QRO"],
     "exit_code": 8,
     "about": "Order lines of a Mexican tools distributor (Excel CSV UTF-8: BOM, CRLF, ',', ISO dates, quoted descriptions with commas and inch marks) checked against the product master that the ERP exports next to it, one SKU per line (BOM, CRLF, a blank line, a padded and a repeated code, a code with a comma and one starting with '#', which are values, not comments). A SKU typed with the letter O for a zero (PRD-1O25), one of a product discontinued in the master (PRD-0987) and a lowercase prd-2210 keep a valid format and fail; the padded PRD-3301 is stripped and the HER,KIT-01 kit, which an inline list could not hold, passes; the s/d freight line is missing and not checked. The inline warehouse list passes next to it."
+  },
+  {
+    "name": "cl_store_orders_decimals",
+    "file": "cl_store_orders.csv",
+    "args": ["--delimiter", "auto", "--decimal-comma", "--date-order", "dmy", "--na", "s/d", "--max-decimals", "Total=0", "--max-decimals", "Neto=0", "--max-decimals", "IVA=0", "--max-decimals", "Peso kg=3"],
+    "exit_code": 8,
+    "about": "A Chilean online store's orders export written by a Python job with a decimal comma (UTF-8, CRLF, ';', day-first dates), whose net amount and VAT in pesos were computed in binary floating point from the total (Neto = Total / 1,19) and saved without rounding: 13436,974789915967 and 2553,0252100840335 for a total of 15990, in columns of whole pesos. The weights, entered in kilos with grams, carry float residue (2,0999999999999996 for 0,7 * 3). Every cell is a valid float, so --require-type and --range pass; --max-decimals fails on Neto, IVA and Peso kg and passes on Total. 10000,0 and 0,350 pass, since trailing zeros do not count, and the s/d weight is missing."
   }
 ]

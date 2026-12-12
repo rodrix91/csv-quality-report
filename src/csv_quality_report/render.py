@@ -21,6 +21,7 @@ from .checks import (
     CHECK_MAX_AFFIXES,
     CHECK_MAX_AGE,
     CHECK_MAX_AHEAD,
+    CHECK_MAX_DECIMALS,
     CHECK_MEAN_CHANGE,
     CHECK_MOJIBAKE,
     CHECK_PATTERN,
@@ -559,6 +560,11 @@ def render_json(
                 **(
                     {"width": c.width, "lost_zeros": dict(c.lost_zeros)}
                     if c.check == CHECK_LOST_ZEROS
+                    else {}
+                ),
+                **(
+                    {"places": c.places, "decimals": dict(c.decimals)}
+                    if c.check == CHECK_MAX_DECIMALS
                     else {}
                 ),
                 **(

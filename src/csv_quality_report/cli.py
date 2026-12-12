@@ -46,9 +46,11 @@ from .optionsfile import read_options_file
 from .output import write_atomic
 from .profile import (
     MAX_CODE_WIDTH,
+    MAX_DECIMAL_PLACES,
     MIN_CODE_WIDTH,
     TOP_N,
     allowed_list,
+    check_places,
     check_sum_tolerance,
     code_width,
     column_order,
@@ -551,6 +553,30 @@ def _column_code_width(text: str) -> tuple[str, int]:
         ) from None
 
 
+def _column_places(text: str) -> tuple[str, int]:
+    """Parse ``NAME=N`` for --max-decimals (split at the last ``=``)."""
+    name, sep, places = text.rpartition("=")
+    if not sep or not name.strip():
+        raise argparse.ArgumentTypeError(
+            f"invalid --max-decimals value: {text!r} (use NAME=N, such as "
+            "Importe=2 for amounts in cents)"
+        )
+    try:
+        if _WIDTH.fullmatch(places) is None:
+            raise ValueError(f"the decimal places must be a whole number, got {places!r}")
+        number = places.lstrip("0")
+        if len(number) > _LONGEST_WIDTH:  # int() refuses very long digit strings
+            raise ValueError(
+                f"the decimal places must be from 0 to {MAX_DECIMAL_PLACES}, "
+                f"got a number of {len(number)} digits"
+            )
+        return name, check_places(int(places))
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError(
+            f"invalid --max-decimals value for {name!r}: {exc}"
+        ) from None
+
+
 def _key_names(text: str) -> tuple[str, ...]:
     """Reject omitted composite-key columns before checking their uniqueness."""
     names = _column_names(text, "--unique-key")
@@ -1043,6 +1069,16 @@ def build_parser() -> argparse.ArgumentParser:
         "digits (2 to 64), as a spreadsheet saves 05001 as 5001, such as CP=5; repeatable",
     )
     gates.add_argument(
+        "--max-decimals",
+        type=_column_places,
+        action="append",
+        default=[],
+        metavar="NAME=N",
+        help="fail if a number of column NAME, read with the reading options, needs more "
+        "than N decimal places (0 to 64; trailing zeros do not count), such as float "
+        "residue 3.3000000000000003 or an unrounded 1395.0528 in Importe=2; repeatable",
+    )
+    gates.add_argument(
         "--require-values",
         type=_column_required,
         action="append",
@@ -1231,6 +1267,7 @@ def _check_selected(args: argparse.Namespace) -> None:
         ("--forbid-formula", args.forbid_formula),
         ("--forbid-untrimmed", args.forbid_untrimmed),
         ("--forbid-lost-zeros", [name for name, _ in args.forbid_lost_zeros]),
+        ("--max-decimals", [name for name, _ in args.max_decimals]),
         ("--allow-type-change", [r.column for r in args.allow_type_change if r.column]),
         ("--allow-added-column", args.allow_added_column),
         ("--allow-removed-column", args.allow_removed_column),
@@ -1497,6 +1534,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             forbid_lost_zeros=dict(args.forbid_lost_zeros),  # the last width for a name wins
             column_sums=args.column_sum,  # a repeated sum gives one check
             sum_tolerance=args.sum_tolerance or 0,
+            max_decimals=dict(args.max_decimals),  # the last limit for a name wins
             skip_lines=args.skip_lines,
             skip_footer=args.skip_footer,
             trailing_delimiter=args.trailing_delimiter,
@@ -1532,6 +1570,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         required_when=args.require_when,  # a repeated requirement gives one check
         forbid_lost_zeros=dict(args.forbid_lost_zeros),  # the last width for a name wins
         column_sums=args.column_sum,  # a repeated sum gives one check
+        max_decimals=dict(args.max_decimals),  # the last limit for a name wins
         column_max_ages=dict(args.max_age),  # the last limit for a name wins
         column_max_aheads=dict(args.max_ahead),  # the last limit for a name wins
         now=now,

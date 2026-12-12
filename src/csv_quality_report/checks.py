@@ -25,6 +25,7 @@ from .profile import (
     ColumnProfile,
     ConditionalProfile,
     DateSerialProfile,
+    DecimalsProfile,
     DomainProfile,
     FormulaProfile,
     KeyProfile,
@@ -39,6 +40,7 @@ from .profile import (
     UntrimmedProfile,
     VariantProfile,
     allowed_list,
+    check_places,
     code_width,
     column_order,
     column_sum,
@@ -81,6 +83,7 @@ CHECK_UNTRIMMED = "untrimmed"
 CHECK_LOST_ZEROS = "lost_zeros"
 CHECK_REQUIRED_WHEN = "required_when"
 CHECK_COLUMN_SUM = "column_sum"
+CHECK_MAX_DECIMALS = "max_decimals"
 # A baseline stamped up to this many seconds after the clock counts as 0
 # seconds old (clocks of two machines differ a little); later is an error.
 CLOCK_SKEW_TOLERANCE = 300
@@ -192,6 +195,9 @@ class CheckResult:
     # lost_zeros checks: the code width, and most frequent (value, cells) shorter than it
     width: int = 0
     lost_zeros: tuple[tuple[str, int], ...] = ()
+    # max_decimals checks: the places allowed, and most frequent (value, cells) needing more
+    places: int = 0
+    decimals: tuple[tuple[str, int], ...] = ()
     # required_when checks: the condition column and its values; ``checked``
     # counts the rows that hold one of them, ``value`` those that lack the
     # column, and ``missing_rows`` lists the first as (data row, condition value).
@@ -282,6 +288,8 @@ class CheckResult:
             return self._describe_untrimmed()
         if self.check == CHECK_LOST_ZEROS:
             return self._describe_lost_zeros()
+        if self.check == CHECK_MAX_DECIMALS:
+            return self._describe_max_decimals()
         if self.check == CHECK_REQUIRED_WHEN:
             return self._describe_required_when()
         if self.check == CHECK_COLUMN_SUM:
@@ -407,6 +415,21 @@ class CheckResult:
             f"column '{self.column}' has {count} {noun} leading zeros (shorter than "
             f"{self.width} digits, as a spreadsheet saves codes as numbers; export the column "
             "as text)" + (f": {examples}" if examples else "")
+        )
+
+    def _describe_max_decimals(self) -> str:
+        unit = "decimal place" if self.places == 1 else "decimal places"
+        if self.passed:
+            return f"column '{self.column}' has no numbers with more than {self.places} {unit}"
+        count = int(self.value)
+        noun = "cell" if count == 1 else "cells"
+        examples = ", ".join(
+            f'"{value}" in {cells} cell' + ("s" if cells != 1 else "")
+            for value, cells in self.decimals
+        )
+        return (
+            f"column '{self.column}' has {count} {noun} with more than {self.places} {unit} "
+            "(round the column before exporting)" + (f": {examples}" if examples else "")
         )
 
     def _describe_untrimmed(self) -> str:
@@ -1549,6 +1572,19 @@ def _date_serial_check(profile: DateSerialProfile) -> CheckResult:
     )
 
 
+def _max_decimals_check(profile: DecimalsProfile) -> CheckResult:
+    """A check that fails when a number of ``profile.column`` needs more decimal places."""
+    return CheckResult(
+        check=CHECK_MAX_DECIMALS,
+        column=profile.column,
+        limit=0,
+        value=profile.cells,
+        passed=profile.cells == 0,
+        places=profile.places,
+        decimals=profile.examples,
+    )
+
+
 def _lost_zeros_check(profile: LostZerosProfile) -> CheckResult:
     """A check that fails when a code of ``profile.column`` has fewer digits than its width."""
     return CheckResult(
@@ -1716,6 +1752,7 @@ def evaluate(
     forbid_lost_zeros: Mapping[str, int] | None = None,
     column_max_aheads: Mapping[str, int] | None = None,
     column_sums: Iterable[tuple[str, Iterable[str], Iterable[str]]] = (),
+    max_decimals: Mapping[str, int] | None = None,
 ) -> list[CheckResult]:
     """Evaluate the requested thresholds; a value equal to its limit passes.
 
@@ -1950,6 +1987,19 @@ def evaluate(
     out of the profile by ``columns``. Unknown names fail as
     ``required_column``.
 
+    ``max_decimals`` maps number columns to the most decimal places their
+    values may need (0 to 64), such as ``{"Importe": 2}``: a value such as
+    ``3.3000000000000003`` (floating-point residue) or ``1395.0528`` (an
+    amount not rounded to cents) needs more (``profile.DecimalsProfile``;
+    trailing zeros do not count). The report must have been built with the
+    same limits (``profile_file(..., max_decimals=...)``,
+    ``Report.decimals``), which reads the values with the reading options; a
+    column it lacks or measured with another limit raises ``ValueError``,
+    and so does an invalid limit. The check's ``value`` is the number of such
+    cells, ``places`` the limit given and ``decimals`` lists the most
+    frequent of their values, up to the report's ``top_n``. Unknown names
+    fail as ``required_column``.
+
     ``required_columns`` are matched exactly (case-sensitive) against the
     file's whole header (``Report.header``, after duplicate-name suffixes),
     also when only some columns were profiled; each one gives a check with
@@ -2025,7 +2075,8 @@ def evaluate(
     injectable = list(dict.fromkeys(forbid_formula))
     padded = list(dict.fromkeys(forbid_untrimmed))
     widths = {name: code_width(width) for name, width in (forbid_lost_zeros or {}).items()}
-    gated += [*consistent, *exact, *garbled, *dated, *injectable, *padded, *widths]
+    limits = {name: check_places(places) for name, places in (max_decimals or {}).items()}
+    gated += [*consistent, *exact, *garbled, *dated, *injectable, *padded, *widths, *limits]
     unprofiled = [name for name in gated if name in present]
     unprofiled = [name for name in unprofiled if name not in by_name]
     if unprofiled:
@@ -2226,6 +2277,17 @@ def evaluate(
                 "profiled with the same width"
             )
         results.append(_lost_zeros_check(zeros))
+    measured_places = {profile.column: profile for profile in report.decimals}
+    for name, places in limits.items():
+        if name not in by_name:
+            continue  # reported below as a missing required column
+        decimals = measured_places.get(name)
+        if decimals is None or decimals.places != places:
+            raise ValueError(
+                f"column {name!r} has a max_decimals check but the report was not "
+                "profiled with the same limit"
+            )
+        results.append(_max_decimals_check(decimals))
     keys = list(dict.fromkeys(key_columns(key) for key in unique_keys))
     measured = {key.columns: key for key in report.keys}
     for columns in keys:
@@ -2303,6 +2365,7 @@ def evaluate(
             *injectable,
             *padded,
             *widths,
+            *limits,
         ]
         if name not in present
     )
