@@ -490,6 +490,13 @@
     "about": "A Peruvian importer's supplier master (UTF-8, CRLF, ';') with Peruvian suppliers identified by their RUC and Colombian ones by their NIT. --check-digit RUC=ruc fails on a RUC with two swapped digits (20557812644 for 20558712644) and on one whose prefix was mistyped (30, not a SUNAT prefix); --check-digit NIT=nit fails on a NIT with a mistyped check digit (830.067.412-1 for -0). The RUC of a person (prefix 10), the padded RUC, which is stripped, and the NIT written with and without separators pass; the s/d RUC and the empty NIT cells of the other country's suppliers are missing and not checked."
   },
   {
+    "name": "py_customer_master_check_digits",
+    "file": "py_customer_master.csv",
+    "args": ["--encoding", "cp1252", "--delimiter", "auto", "--na", "s/d", "--check-digit", "RUC=ruc-py"],
+    "exit_code": 8,
+    "about": "A Paraguayan distributor's customer master saved by Excel (cp1252, CRLF, ';') with companies and people identified by their RUC (base and check digit, DNIT rule). --check-digit RUC=ruc-py fails on a RUC with two swapped digits (80045321-3 for 80045312-3), on one with a mistyped check digit (4127365-9 for -6) and on a bare base copied from a list without its check digit (80000035). Company RUCs, people's RUCs (cédula and check digit), one with dots and surrounding spaces, which are stripped, and one whose check digit is 0 (remainder 0 or 1) pass; the s/d RUC is missing and not checked."
+  },
+  {
     "name": "bo_sales_book_sums",
     "file": "bo_sales_book.csv",
     "args": ["--encoding", "cp1252", "--delimiter", "auto", "--decimal-comma", "--thousands", ".", "--date-order", "dmy", "--na", "s/d", "--column-sum", "Subtotal=Importe total,-ICE,-Exentas", "--column-sum", "Importe base=Subtotal,-Descuentos", "--sum-tolerance", "0,01"],

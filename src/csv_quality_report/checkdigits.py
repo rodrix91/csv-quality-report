@@ -26,6 +26,12 @@ whitespace), and says whether it is a valid identifier of that kind:
   prefix (``10``, ``15``, ``16``, ``17`` or ``20``), modulo 11 with the
   weights 5, 4, 3, 2, 7, 6, 5, 4, 3, 2; the check digit is ``11 - sum % 11``,
   written ``0`` for 10 and ``1`` for 11.
+- ``ruc-py``: Paraguayan RUC (DNIT, formerly SET), a base of 1 to 8 digits
+  (a person's cédula number, or a company's number from 80000000) followed by
+  its check digit, modulo 11 with the weights 2, 3, 4, ... from the right of
+  the base; a remainder ``r`` above 1 gives ``11 - r``, and 0 or 1 give 0.
+  An 8-digit base needs the weights 2 to 9 only, so DNIT's restart of the
+  weights after 11 never applies.
 
 The separators ``.``, ``-``, ``/`` and spaces are ignored wherever they
 appear, so ``30-71000001-4``, ``30710000014`` and ``12.345.678-5`` are read
@@ -158,6 +164,16 @@ def valid_ruc(value: str) -> bool:
     return (11 - total % 11) % 10 == int(text[10])
 
 
+def valid_ruc_py(value: str) -> bool:
+    """Whether ``value`` is a Paraguayan RUC whose last digit is its check digit."""
+    text = _compact(value)
+    # A base of 1 to 8 digits (a cédula or a company number), then the check digit.
+    if not 2 <= len(text) <= 9 or not _all_digits(text):
+        return False
+    remainder: int = sum(map(mul, map(int, text[-2::-1]), range(2, 10))) % 11
+    return (0 if remainder < 2 else 11 - remainder) == int(text[-1])
+
+
 # Scheme name -> (validator, name used in messages).
 SCHEMES: dict[str, tuple[Callable[[str], bool], str]] = {
     "cuit": (valid_cuit, "CUIT"),
@@ -167,6 +183,7 @@ SCHEMES: dict[str, tuple[Callable[[str], bool], str]] = {
     "gtin": (valid_gtin, "GTIN"),
     "nit": (valid_nit, "NIT"),
     "ruc": (valid_ruc, "RUC"),
+    "ruc-py": (valid_ruc_py, "Paraguayan RUC"),
 }
 
 

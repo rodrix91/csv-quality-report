@@ -1,0 +1,186 @@
+{
+  "source": "tests/corpus/py_customer_master.csv",
+  "rows": 9,
+  "truncated": false,
+  "delimiter": ";",
+  "delimiter_detected": true,
+  "sep_line": false,
+  "na_tokens": [
+    "s/d"
+  ],
+  "top_n": 3,
+  "compressed": false,
+  "encoding": "cp1252",
+  "thousands": null,
+  "date_order": null,
+  "bool_words": [],
+  "number_affixes": [],
+  "accounting_negatives": false,
+  "selected_columns": null,
+  "header_columns": 5,
+  "duplicate_rows": 0,
+  "untrimmed_columns": [],
+  "columns": [
+    {
+      "name": "Código",
+      "type": "string",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 9,
+      "min": null,
+      "max": null,
+      "mean": null,
+      "min_length": 4,
+      "max_length": 4,
+      "top_values": [
+        {
+          "value": "C-01",
+          "count": 1
+        },
+        {
+          "value": "C-02",
+          "count": 1
+        },
+        {
+          "value": "C-03",
+          "count": 1
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    },
+    {
+      "name": "Cliente",
+      "type": "string",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 9,
+      "min": null,
+      "max": null,
+      "mean": null,
+      "min_length": 12,
+      "max_length": 29,
+      "top_values": [
+        {
+          "value": "Distribuidora Guaraní S.A.",
+          "count": 1
+        },
+        {
+          "value": "Supermercado Las Lomas S.R.L.",
+          "count": 1
+        },
+        {
+          "value": "María Benítez",
+          "count": 1
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    },
+    {
+      "name": "Ciudad",
+      "type": "string",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 9,
+      "min": null,
+      "max": null,
+      "mean": null,
+      "min_length": 5,
+      "max_length": 15,
+      "top_values": [
+        {
+          "value": "Asunción",
+          "count": 1
+        },
+        {
+          "value": "San Lorenzo",
+          "count": 1
+        },
+        {
+          "value": "Luque",
+          "count": 1
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    },
+    {
+      "name": "RUC",
+      "type": "string",
+      "type_hint": null,
+      "missing": 1,
+      "missing_pct": 11.1,
+      "distinct": 8,
+      "min": null,
+      "max": null,
+      "mean": null,
+      "min_length": 8,
+      "max_length": 12,
+      "top_values": [
+        {
+          "value": "80045312-3",
+          "count": 1
+        },
+        {
+          "value": "80091547-0",
+          "count": 1
+        },
+        {
+          "value": "3456789-5",
+          "count": 1
+        }
+      ],
+      "untrimmed": 1,
+      "affixes": {}
+    },
+    {
+      "name": "Condición de venta",
+      "type": "string",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 4,
+      "min": null,
+      "max": null,
+      "mean": null,
+      "min_length": 7,
+      "max_length": 15,
+      "top_values": [
+        {
+          "value": "Contado",
+          "count": 4
+        },
+        {
+          "value": "Crédito 30 días",
+          "count": 3
+        },
+        {
+          "value": "Crédito 15 días",
+          "count": 1
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    }
+  ],
+  "baseline": null,
+  "checks": [
+    {
+      "check": "check_digit",
+      "column": "RUC",
+      "limit": 0,
+      "value": 3,
+      "passed": false,
+      "scheme": "ruc-py",
+      "invalid": {
+        "80045321-3": 1,
+        "80000035": 1,
+        "4127365-9": 1
+      }
+    }
+  ]
+}

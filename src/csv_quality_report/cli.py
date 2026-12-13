@@ -1107,7 +1107,7 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="NAME=SCHEME",
         help="fail if a non-missing cell of column NAME is not a valid identifier of SCHEME: "
         "cuit (Argentina), rut (Chile), cpf or cnpj (Brazil), nit (Colombia), ruc (Peru), "
-        "gtin (EAN/UPC barcodes), "
+        "ruc-py (Paraguay), gtin (EAN/UPC barcodes), "
         "such as CUIT=cuit (stripped text; the separators . - / and spaces are ignored); "
         "repeatable",
     )

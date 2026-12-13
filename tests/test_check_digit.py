@@ -261,6 +261,7 @@ def test_check_scheme_and_labels() -> None:
         "gtin",
         "nit",
         "ruc",
+        "ruc-py",
     ]
     assert [scheme_label(s) for s in SCHEMES] == [
         "CUIT",
@@ -270,9 +271,11 @@ def test_check_scheme_and_labels() -> None:
         "GTIN",
         "NIT",
         "RUC",
+        "Paraguayan RUC",
     ]
     message = (
-        r"unknown check-digit scheme 'CUIT' \(use one of: cuit, rut, cpf, cnpj, gtin, nit, ruc\)"
+        r"unknown check-digit scheme 'CUIT' "
+        r"\(use one of: cuit, rut, cpf, cnpj, gtin, nit, ruc, ruc-py\)"
     )
     with pytest.raises(ValueError, match=message):
         check_scheme("CUIT")
@@ -470,11 +473,11 @@ def test_without_the_option_reports_are_unchanged(
     [
         (["--check-digit", "CUIT"], "invalid --check-digit value: 'CUIT' (use NAME=SCHEME"),
         (["--check-digit", "=cuit"], "invalid --check-digit value: '=cuit' (use NAME=SCHEME"),
-        (["--check-digit", "CUIT="], "schemes: cuit, rut, cpf, cnpj, gtin, nit, ruc)"),
+        (["--check-digit", "CUIT="], "schemes: cuit, rut, cpf, cnpj, gtin, nit, ruc, ruc-py)"),
         (
             ["--check-digit", "CUIT=CUIT"],
             "invalid --check-digit value for 'CUIT': unknown check-digit scheme 'CUIT' "
-            "(use one of: cuit, rut, cpf, cnpj, gtin, nit, ruc)",
+            "(use one of: cuit, rut, cpf, cnpj, gtin, nit, ruc, ruc-py)",
         ),
         (["--columns", "EAN", "--check-digit", "CUIT=cuit"], "--check-digit checks column 'CUIT'"),
     ],
