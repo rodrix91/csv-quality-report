@@ -1851,9 +1851,9 @@ def evaluate(
     fail as ``required_column``.
 
     ``check_digits`` maps column names to a check-digit scheme (``"cuit"``,
-    ``"rut"``, ``"cpf"``, ``"cnpj"``, ``"gtin"``, ``"nit"`` or ``"ruc"``, see
-    ``checkdigits``) that every non-missing value must satisfy, such as a tax
-    id or a barcode. As with ``patterns``, the report must have been built
+    ``"rut"``, ``"cpf"``, ``"cnpj"``, ``"gtin"``, ``"nit"``, ``"ruc"`` or
+    ``"ruc-py"``, see ``checkdigits``) that every non-missing value must
+    satisfy, such as a tax id or a barcode. As with ``patterns``, the report must have been built
     with the same schemes (``Report.check_digits``); one it lacks raises
     ``ValueError``, and so does an unknown scheme. The check's ``value`` is
     the exact number of cells that are not valid identifiers and ``invalid``
