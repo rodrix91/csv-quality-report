@@ -174,7 +174,7 @@ class CheckDigitProfile:
     """Which values of a column are not valid identifiers of a scheme (``--check-digit``).
 
     ``scheme`` is a name from ``checkdigits.SCHEMES`` (``cuit``, ``rut``,
-    ``cpf``, ``cnpj``, ``gtin``, ``nit``, ``ruc`` or ``ruc-py``). Values are
+    ``cpf``, ``cnpj``, ``gtin``, ``nit``, ``ruc``, ``ruc-py`` or ``rut-uy``). Values are
     checked as the report counts them: stripped of surrounding whitespace, as
     text; missing cells are not checked. ``invalid`` is the exact number of
     non-missing cells whose value is not a valid identifier (wrong length,

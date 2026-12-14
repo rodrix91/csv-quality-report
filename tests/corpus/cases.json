@@ -516,5 +516,12 @@
     "args": ["--delimiter", "auto", "--decimal-comma", "--date-order", "dmy", "--na", "s/d", "--max-decimals", "Total=0", "--max-decimals", "Neto=0", "--max-decimals", "IVA=0", "--max-decimals", "Peso kg=3"],
     "exit_code": 8,
     "about": "A Chilean online store's orders export written by a Python job with a decimal comma (UTF-8, CRLF, ';', day-first dates), whose net amount and VAT in pesos were computed in binary floating point from the total (Neto = Total / 1,19) and saved without rounding: 13436,974789915967 and 2553,0252100840335 for a total of 15990, in columns of whole pesos. The weights, entered in kilos with grams, carry float residue (2,0999999999999996 for 0,7 * 3). Every cell is a valid float, so --require-type and --range pass; --max-decimals fails on Neto, IVA and Peso kg and passes on Total. 10000,0 and 0,350 pass, since trailing zeros do not count, and the s/d weight is missing."
+  },
+  {
+    "name": "uy_supplier_master_check_digits",
+    "file": "uy_supplier_master.csv",
+    "args": ["--encoding", "cp1252", "--delimiter", "auto", "--na", "S/D", "--check-digit", "RUT=rut-uy"],
+    "exit_code": 8,
+    "about": "A Uruguayan importer's supplier master saved by Excel (cp1252, CRLF, ';') with suppliers identified by their RUT (12 digits ending in 001 and the DGI check digit). --check-digit RUT=rut-uy fails on a RUT with two swapped digits (21-534718-001-3 for 21-534781-001-3), on one with a mistyped check digit (21-762315-001-4 for -5) and on one copied without its check digit (21655170001). RUTs with dashes, without separators, and one with dots and surrounding spaces, which are stripped, pass; the S/D RUT is missing and not checked."
   }
 ]

@@ -32,6 +32,11 @@ whitespace), and says whether it is a valid identifier of that kind:
   the base; a remainder ``r`` above 1 gives ``11 - r``, and 0 or 1 give 0.
   An 8-digit base needs the weights 2 to 9 only, so DNIT's restart of the
   weights after 11 never applies.
+- ``rut-uy``: Uruguayan RUT (DGI), 12 digits: 2 digits, a 6-digit sequence
+  number, ``001`` and the check digit, modulo 11 with the weights 4, 3, 2, 9,
+  8, 7, 6, 5, 4, 3, 2; the check digit is ``-sum % 11``, and a result of 10
+  has no valid number. The first two digits are not checked against DGI's
+  list of registration types, which grows.
 
 The separators ``.``, ``-``, ``/`` and spaces are ignored wherever they
 appear, so ``30-71000001-4``, ``30710000014`` and ``12.345.678-5`` are read
@@ -174,6 +179,19 @@ def valid_ruc_py(value: str) -> bool:
     return (0 if remainder < 2 else 11 - remainder) == int(text[-1])
 
 
+_RUT_UY_WEIGHTS = (4, 3, 2, 9, 8, 7, 6, 5, 4, 3, 2)
+
+
+def valid_rut_uy(value: str) -> bool:
+    """Whether ``value`` is a Uruguayan RUT with ``001`` and a matching check digit."""
+    text = _compact(value)
+    if len(text) != 12 or not _all_digits(text) or text[8:11] != "001":
+        return False
+    # -sum % 11 is 0 to 10; 10 is never a check digit.
+    total: int = sum(map(mul, map(int, text[:11]), _RUT_UY_WEIGHTS))
+    return -total % 11 == int(text[11])
+
+
 # Scheme name -> (validator, name used in messages).
 SCHEMES: dict[str, tuple[Callable[[str], bool], str]] = {
     "cuit": (valid_cuit, "CUIT"),
@@ -184,6 +202,7 @@ SCHEMES: dict[str, tuple[Callable[[str], bool], str]] = {
     "nit": (valid_nit, "NIT"),
     "ruc": (valid_ruc, "RUC"),
     "ruc-py": (valid_ruc_py, "Paraguayan RUC"),
+    "rut-uy": (valid_rut_uy, "Uruguayan RUT"),
 }
 
 
