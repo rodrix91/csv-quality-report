@@ -1,0 +1,186 @@
+{
+  "source": "tests/corpus/uy_supplier_master.csv",
+  "rows": 8,
+  "truncated": false,
+  "delimiter": ";",
+  "delimiter_detected": true,
+  "sep_line": false,
+  "na_tokens": [
+    "S/D"
+  ],
+  "top_n": 3,
+  "compressed": false,
+  "encoding": "cp1252",
+  "thousands": null,
+  "date_order": null,
+  "bool_words": [],
+  "number_affixes": [],
+  "accounting_negatives": false,
+  "selected_columns": null,
+  "header_columns": 5,
+  "duplicate_rows": 0,
+  "untrimmed_columns": [],
+  "columns": [
+    {
+      "name": "Código",
+      "type": "string",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 8,
+      "min": null,
+      "max": null,
+      "mean": null,
+      "min_length": 4,
+      "max_length": 4,
+      "top_values": [
+        {
+          "value": "P-01",
+          "count": 1
+        },
+        {
+          "value": "P-02",
+          "count": 1
+        },
+        {
+          "value": "P-03",
+          "count": 1
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    },
+    {
+      "name": "Proveedor",
+      "type": "string",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 8,
+      "min": null,
+      "max": null,
+      "mean": null,
+      "min_length": 18,
+      "max_length": 32,
+      "top_values": [
+        {
+          "value": "Frigorífico del Este S.A.",
+          "count": 1
+        },
+        {
+          "value": "Molinos de Paysandú S.A.",
+          "count": 1
+        },
+        {
+          "value": "Cooperativa Láctea de Florida",
+          "count": 1
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    },
+    {
+      "name": "Departamento",
+      "type": "string",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 7,
+      "min": null,
+      "max": null,
+      "mean": null,
+      "min_length": 6,
+      "max_length": 10,
+      "top_values": [
+        {
+          "value": "Canelones",
+          "count": 2
+        },
+        {
+          "value": "Montevideo",
+          "count": 1
+        },
+        {
+          "value": "Paysandú",
+          "count": 1
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    },
+    {
+      "name": "RUT",
+      "type": "string",
+      "type_hint": null,
+      "missing": 1,
+      "missing_pct": 12.5,
+      "distinct": 7,
+      "min": null,
+      "max": null,
+      "mean": null,
+      "min_length": 11,
+      "max_length": 16,
+      "top_values": [
+        {
+          "value": "21-100342-001-7",
+          "count": 1
+        },
+        {
+          "value": "21-534781-001-3",
+          "count": 1
+        },
+        {
+          "value": "21-534718-001-3",
+          "count": 1
+        }
+      ],
+      "untrimmed": 1,
+      "affixes": {}
+    },
+    {
+      "name": "Plazo de pago",
+      "type": "string",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 4,
+      "min": null,
+      "max": null,
+      "mean": null,
+      "min_length": 7,
+      "max_length": 7,
+      "top_values": [
+        {
+          "value": "30 días",
+          "count": 3
+        },
+        {
+          "value": "45 días",
+          "count": 2
+        },
+        {
+          "value": "Contado",
+          "count": 2
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    }
+  ],
+  "baseline": null,
+  "checks": [
+    {
+      "check": "check_digit",
+      "column": "RUT",
+      "limit": 0,
+      "value": 3,
+      "passed": false,
+      "scheme": "rut-uy",
+      "invalid": {
+        "21-534718-001-3": 1,
+        "21-762315-001-4": 1,
+        "21655170001": 1
+      }
+    }
+  ]
+}
