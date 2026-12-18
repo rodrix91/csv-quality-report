@@ -1,0 +1,186 @@
+{
+  "source": "tests/corpus/es_customer_master.csv",
+  "rows": 11,
+  "truncated": false,
+  "delimiter": ";",
+  "delimiter_detected": true,
+  "sep_line": false,
+  "na_tokens": [
+    "S/D"
+  ],
+  "top_n": 3,
+  "compressed": false,
+  "encoding": "cp1252",
+  "thousands": null,
+  "date_order": null,
+  "bool_words": [],
+  "number_affixes": [],
+  "accounting_negatives": false,
+  "selected_columns": null,
+  "header_columns": 5,
+  "duplicate_rows": 0,
+  "untrimmed_columns": [],
+  "columns": [
+    {
+      "name": "Código",
+      "type": "string",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 11,
+      "min": null,
+      "max": null,
+      "mean": null,
+      "min_length": 5,
+      "max_length": 5,
+      "top_values": [
+        {
+          "value": "C-001",
+          "count": 1
+        },
+        {
+          "value": "C-002",
+          "count": 1
+        },
+        {
+          "value": "C-003",
+          "count": 1
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    },
+    {
+      "name": "Cliente",
+      "type": "string",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 11,
+      "min": null,
+      "max": null,
+      "mean": null,
+      "min_length": 9,
+      "max_length": 30,
+      "top_values": [
+        {
+          "value": "Distribuciones Levante S.L.",
+          "count": 1
+        },
+        {
+          "value": "Ferretería Almanzora S.A.",
+          "count": 1
+        },
+        {
+          "value": "María José Fernández Ruiz",
+          "count": 1
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    },
+    {
+      "name": "Provincia",
+      "type": "string",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 11,
+      "min": null,
+      "max": null,
+      "mean": null,
+      "min_length": 5,
+      "max_length": 9,
+      "top_values": [
+        {
+          "value": "Valencia",
+          "count": 1
+        },
+        {
+          "value": "Almería",
+          "count": 1
+        },
+        {
+          "value": "Madrid",
+          "count": 1
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    },
+    {
+      "name": "NIF",
+      "type": "string",
+      "type_hint": null,
+      "missing": 1,
+      "missing_pct": 9.1,
+      "distinct": 10,
+      "min": null,
+      "max": null,
+      "mean": null,
+      "min_length": 9,
+      "max_length": 12,
+      "top_values": [
+        {
+          "value": "B-90996034",
+          "count": 1
+        },
+        {
+          "value": "A82462813",
+          "count": 1
+        },
+        {
+          "value": "52.601.815-X",
+          "count": 1
+        }
+      ],
+      "untrimmed": 1,
+      "affixes": {}
+    },
+    {
+      "name": "Forma de pago",
+      "type": "string",
+      "type_hint": null,
+      "missing": 0,
+      "missing_pct": 0.0,
+      "distinct": 3,
+      "min": null,
+      "max": null,
+      "mean": null,
+      "min_length": 7,
+      "max_length": 18,
+      "top_values": [
+        {
+          "value": "Transferencia",
+          "count": 5
+        },
+        {
+          "value": "Contado",
+          "count": 4
+        },
+        {
+          "value": "Recibo domiciliado",
+          "count": 2
+        }
+      ],
+      "untrimmed": 0,
+      "affixes": {}
+    }
+  ],
+  "baseline": null,
+  "checks": [
+    {
+      "check": "check_digit",
+      "column": "NIF",
+      "limit": 0,
+      "value": 4,
+      "passed": false,
+      "scheme": "nif-es",
+      "invalid": {
+        "B-90996043": 1,
+        "ESB39145271": 1,
+        "00000000T": 1
+      }
+    }
+  ]
+}

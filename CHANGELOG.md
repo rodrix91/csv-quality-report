@@ -4,6 +4,10 @@ All notable changes to this project are documented here. The format follows [Kee
 
 ## [Unreleased]
 
+### Added
+
+- `--check-digit` gains the scheme `nif-es`, for the customer and supplier masters of Spanish companies and of Latin American companies that buy from or sell to Spain, whose NIF keeps the layout `--pattern` checks when a digit is mistyped or two are swapped (`column 'NIF' has 4 cells that are not valid Spanish NIF numbers: "B-90996043" in 1 cell, "ESB39145271" in 1 cell, "00000000T" in 1 cell`). `nif-es`: Spanish NIF (AEAT), 9 characters with letters in either case: a DNI (8 digits and the control letter of the number modulo 23, `12345678Z`), an NIE (`X`, `Y` or `Z` for 0, 1 or 2, 7 digits and the control letter, `X1234567L`), a `K`, `L` or `M` NIF (the control letter of its 7 digits) or an entity's NIF, formerly CIF (a letter of `ABCDEFGHJNPQRSUVW`, 7 digits and the Luhn check digit of those digits or the letter `JABCDEFGHI` at that digit, both forms accepted for every entity letter since the published rules on which letter takes which form disagree). A DNI, NIE or `K`, `L`, `M` number of all zeros, the placeholder `00000000T`, is not issued, so it is invalid; the `ES` prefix of the EU VAT number is not stripped. The control letter of a person's number catches every mistyped digit and every swap of neighbouring digits; an entity's catches them all but the swaps `09` and `90`, and its first letter is not checked, as the README states. Only ASCII values are read, so a letter that `str.upper()` turns into an ASCII one (`ſ` into `S`) is not taken for it. New function `csv_quality_report.checkdigits.valid_nif_es`; corpus case `es_customer_master_check_digits`. Reports without the scheme are byte-identical. (#349)
+
 ## [0.27.0] - 2026-12-13
 
 ### Added
