@@ -523,5 +523,12 @@
     "args": ["--encoding", "cp1252", "--delimiter", "auto", "--na", "S/D", "--check-digit", "RUT=rut-uy"],
     "exit_code": 8,
     "about": "A Uruguayan importer's supplier master saved by Excel (cp1252, CRLF, ';') with suppliers identified by their RUT (12 digits ending in 001 and the DGI check digit). --check-digit RUT=rut-uy fails on a RUT with two swapped digits (21-534718-001-3 for 21-534781-001-3), on one with a mistyped check digit (21-762315-001-4 for -5) and on one copied without its check digit (21655170001). RUTs with dashes, without separators, and one with dots and surrounding spaces, which are stripped, pass; the S/D RUT is missing and not checked."
+  },
+  {
+    "name": "es_customer_master_check_digits",
+    "file": "es_customer_master.csv",
+    "args": ["--encoding", "cp1252", "--delimiter", "auto", "--na", "S/D", "--check-digit", "NIF=nif-es"],
+    "exit_code": 8,
+    "about": "A Spanish wholesaler's customer master saved by Excel (cp1252, CRLF, ';') with customers identified by their NIF: companies (B-90996034, A82462813, the public body Q8219935G with a control letter), people with a DNI (52.601.815-X, a lowercase 90830166s with surrounding spaces, which are stripped) and a foreigner with an NIE (X-3186091-Q), all valid. --check-digit NIF=nif-es fails on an entity NIF with two swapped digits (B-90996043), on a DNI with a mistyped digit (52.601.816-X), on a NIF copied with the ES prefix of the EU VAT number (ESB39145271) and on the placeholder 00000000T of a counter customer, which is never issued; the S/D NIF is missing and not checked."
   }
 ]

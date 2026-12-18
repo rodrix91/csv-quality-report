@@ -52,5 +52,5 @@ def test_normal_scheme_selection_and_existing_short_message_are_preserved() -> N
         check_scheme("CUIT")
     assert str(caught.value) == (
         "unknown check-digit scheme 'CUIT' "
-        "(use one of: cuit, rut, cpf, cnpj, gtin, nit, ruc, ruc-py, rut-uy)"
+        "(use one of: cuit, rut, cpf, cnpj, gtin, nit, ruc, ruc-py, rut-uy, nif-es)"
     )

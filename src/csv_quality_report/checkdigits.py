@@ -37,6 +37,18 @@ whitespace), and says whether it is a valid identifier of that kind:
   8, 7, 6, 5, 4, 3, 2; the check digit is ``-sum % 11``, and a result of 10
   has no valid number. The first two digits are not checked against DGI's
   list of registration types, which grows.
+- ``nif-es``: Spanish NIF (AEAT), 9 characters in one of three layouts, the
+  letters in either case. A DNI is 8 digits and a control letter, the letter
+  of ``TRWAGMYFPDXBNJZSQVHLCKE`` at the number modulo 23; an NIE (foreigners)
+  is ``X``, ``Y`` or ``Z``, 7 digits and the control letter of the 8-digit
+  number that starts with 0, 1 or 2 in their place; the NIF of people
+  without a DNI or an NIE is ``K``, ``L`` or ``M``, 7 digits and the control
+  letter of those 7 digits. The NIF of an entity (formerly CIF) is a letter
+  of ``ABCDEFGHJNPQRSUVW``, 7 digits and a control character: the Luhn check
+  digit of the 7 digits, or the letter of ``JABCDEFGHI`` at that digit.
+  Either form is accepted for every entity letter, since the published
+  rules on which letter takes which form disagree. A DNI, NIE or K, L, M
+  number of all zeros (``00000000T``, a common placeholder) is not issued.
 
 The separators ``.``, ``-``, ``/`` and spaces are ignored wherever they
 appear, so ``30-71000001-4``, ``30710000014`` and ``12.345.678-5`` are read
@@ -192,6 +204,34 @@ def valid_rut_uy(value: str) -> bool:
     return -total % 11 == int(text[11])
 
 
+_NIF_LETTERS = "TRWAGMYFPDXBNJZSQVHLCKE"
+# What the first letter of a person's NIF stands for in the number: the NIE's
+# X, Y and Z are the digits 0, 1 and 2; K, L and M are left out.
+_NIF_PREFIXES = {"X": "0", "Y": "1", "Z": "2", "K": "", "L": "", "M": ""}
+_CIF_LETTERS = frozenset("ABCDEFGHJNPQRSUVW")
+
+
+def valid_nif_es(value: str) -> bool:
+    """Whether ``value`` is a Spanish NIF (DNI, NIE or entity) with a matching control character."""
+    text = _compact(value)
+    # ASCII first: str.upper() turns some other letters into ASCII ones ("ſ" into "S").
+    if len(text) != 9 or not text.isascii():
+        return False
+    text = text.upper()
+    first, digits, control = text[0], text[1:8], text[8]
+    if not _all_digits(digits):
+        return False
+    if _all_digits(first) or first in _NIF_PREFIXES:
+        number = int(_NIF_PREFIXES.get(first, first) + digits)
+        return number != 0 and control == _NIF_LETTERS[number % 23]
+    if first not in _CIF_LETTERS:
+        return False
+    # Luhn over the 7 digits: the 1st, 3rd, 5th and 7th are doubled.
+    total = sum(sum(divmod(2 * int(d), 10)) for d in digits[::2]) + sum(map(int, digits[1::2]))
+    check = -total % 10
+    return control in (str(check), "JABCDEFGHI"[check])
+
+
 # Scheme name -> (validator, name used in messages).
 SCHEMES: dict[str, tuple[Callable[[str], bool], str]] = {
     "cuit": (valid_cuit, "CUIT"),
@@ -203,6 +243,7 @@ SCHEMES: dict[str, tuple[Callable[[str], bool], str]] = {
     "ruc": (valid_ruc, "RUC"),
     "ruc-py": (valid_ruc_py, "Paraguayan RUC"),
     "rut-uy": (valid_rut_uy, "Uruguayan RUT"),
+    "nif-es": (valid_nif_es, "Spanish NIF"),
 }
 
 
